@@ -8,6 +8,14 @@ Install it:
 claude plugin install just-api --marketplace https://just-api.ai/marketplace.json
 ```
 
+Or from GitHub:
+
+```
+claude plugin install just-api --marketplace indierob/just-api-plugin
+```
+
+Both hold the same files.
+
 Then ask in your project:
 
 > Can my agent run on a cheaper Claude model?
@@ -21,6 +29,24 @@ Other ways to ask:
 Claude reads the agent's prompt and tools from your code, drafts a test, shows you the tasks with their right outcomes, and asks before it starts a run. The program in this plugin then runs every task on both models against a simulated copy of your tools. Your real tools and APIs are never called.
 
 An example from start to end: https://just-api.ai/claude-code
+
+## What we measured with it
+
+Claude Haiku 5.5 against Claude Sonnet 5.6, on invented companies with simulated tools. Code checked what the agent did, no model graded another.
+
+| Test | Haiku 5.5 | Sonnet 5.6 |
+| --- | --- | --- |
+| [54 tasks of six agents](https://just-api.ai/haiku-5-5-vs-sonnet-5-6) | 268 of 270 right | 270 of 270, at 12 to 16 times the cost |
+| [69 tasks with the tools of 12 public MCP servers](https://just-api.ai/haiku-5-5-mcp-servers) | 342 of 345, $1.69 per 1,000 tasks | 341 of 345, $20.82 per 1,000 tasks |
+| [Five agents with short instructions](https://just-api.ai/haiku-5-5-prompt) | 113 of 150, and 150 of 150 after six changes to the text | 125 of 150, and 150 of 150 after the same changes |
+
+Where Haiku 5.5 failed, one or two sentences often fixed it:
+
+- ["Free cancellation up to 24 hours before"](https://just-api.ai/haiku-5-5-free-cancellation): it asked for the late fee in 24 of 75 cancellations that were in time. With "until" instead of "up to": none.
+- [A search that finds nothing](https://just-api.ai/haiku-5-5-empty-search): 61 of 120 right, and 120 of 120 with two sentences added.
+- [Old notes from earlier sessions](https://just-api.ai/haiku-5-5-old-notes): 63 of 100 right, and 100 of 100 with one rule added.
+
+You can [check your own prompt for these gaps](https://just-api.ai/haiku-5-5-prompt-check) in the browser, free and without an account.
 
 ## What you need
 

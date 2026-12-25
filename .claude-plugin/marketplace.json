@@ -1,0 +1,17 @@
+{
+  "name": "just-api-plugin",
+  "owner": {
+    "name": "Just API",
+    "url": "https://just-api.ai"
+  },
+  "description": "Finds out which tasks of an AI agent in your project a cheaper Claude model can do",
+  "plugins": [
+    {
+      "name": "just-api",
+      "description": "Finds out which tasks of an AI agent in your project a cheaper Claude model can do",
+      "version": "1.6.3",
+      "homepage": "https://just-api.ai/runner",
+      "source": "./"
+    }
+  ]
+}
