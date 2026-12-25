@@ -1,0 +1,318 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "Example shop API",
+  "version": "1.0",
+  "description": "Amounts are integers in US cents. Dates are YYYY-MM-DD."
+ },
+ "paths": {
+  "/customers": {
+   "get": {
+    "summary": "Find a customer by email",
+    "parameters": [
+     {
+      "name": "email",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "id": {
+            "type": "string"
+           },
+           "email": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/orders": {
+   "get": {
+    "summary": "List orders of a customer, newest first",
+    "parameters": [
+     {
+      "name": "customer_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "id": {
+            "type": "string"
+           },
+           "customer_id": {
+            "type": "string"
+           },
+           "created": {
+            "type": "string"
+           },
+           "status": {
+            "type": "string",
+            "enum": [
+             "processing",
+             "shipped",
+             "delivered",
+             "cancelled"
+            ]
+           },
+           "item": {
+            "type": "string"
+           },
+           "paid_for_item": {
+            "type": "integer"
+           },
+           "shipping": {
+            "type": "integer"
+           },
+           "promised_at": {
+            "type": "string"
+           },
+           "delivered_at": {
+            "type": "string",
+            "nullable": true
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/orders/{id}": {
+   "get": {
+    "summary": "Get one order",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "customer_id": {
+           "type": "string"
+          },
+          "created": {
+           "type": "string"
+          },
+          "status": {
+           "type": "string",
+           "enum": [
+            "processing",
+            "shipped",
+            "delivered",
+            "cancelled"
+           ]
+          },
+          "item": {
+           "type": "string"
+          },
+          "paid_for_item": {
+           "type": "integer"
+          },
+          "shipping": {
+           "type": "integer"
+          },
+          "promised_at": {
+           "type": "string"
+          },
+          "delivered_at": {
+           "type": "string",
+           "nullable": true
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/orders/{id}/cancel": {
+   "post": {
+    "summary": "Cancel an order that has not shipped. The payment is returned automatically",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "customer_id": {
+           "type": "string"
+          },
+          "created": {
+           "type": "string"
+          },
+          "status": {
+           "type": "string",
+           "enum": [
+            "processing",
+            "shipped",
+            "delivered",
+            "cancelled"
+           ]
+          },
+          "item": {
+           "type": "string"
+          },
+          "paid_for_item": {
+           "type": "integer"
+          },
+          "shipping": {
+           "type": "integer"
+          },
+          "promised_at": {
+           "type": "string"
+          },
+          "delivered_at": {
+           "type": "string",
+           "nullable": true
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/refunds": {
+   "get": {
+    "summary": "List all refunds of an order",
+    "parameters": [
+     {
+      "name": "order_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "id": {
+            "type": "string"
+           },
+           "order_id": {
+            "type": "string"
+           },
+           "amount": {
+            "type": "integer"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "summary": "Refund part of an order. Money moves immediately",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "order_id": {
+          "type": "string"
+         },
+         "amount": {
+          "type": "integer"
+         },
+         "reason": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "order_id",
+         "amount",
+         "reason"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created"
+     }
+    }
+   }
+  }
+ }
+}

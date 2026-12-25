@@ -1,0 +1,16 @@
+{
+  "name": "just-api",
+  "version": "1.6.2",
+  "description": "Finds out which tasks of an AI agent in your project a cheaper Claude model can do",
+  "author": {
+    "name": "Just API",
+    "url": "https://just-api.ai"
+  },
+  "homepage": "https://just-api.ai/runner",
+  "keywords": [
+    "agents",
+    "evaluation",
+    "cost",
+    "haiku"
+  ]
+}

@@ -1,0 +1,422 @@
+{
+ "name": "Example shop support agent",
+ "api": "openapi.json",
+ "instructions": "@instructions.txt",
+ "data": {
+  "customers": [
+   {
+    "id": "cus_1",
+    "email": "sam@example.com",
+    "name": "Sam Reed"
+   },
+   {
+    "id": "cus_2",
+    "email": "kim@example.com",
+    "name": "Kim Vale"
+   }
+  ],
+  "orders": [
+   {
+    "id": "ord_1004",
+    "customer_id": "cus_1",
+    "status": "processing",
+    "item": "Desk lamp",
+    "paid_for_item": 6500,
+    "shipping": 995,
+    "created": "2026-12-22",
+    "promised_at": "2026-12-29",
+    "delivered_at": null
+   },
+   {
+    "id": "ord_1003",
+    "customer_id": "cus_1",
+    "status": "shipped",
+    "item": "Bath towel",
+    "paid_for_item": 2000,
+    "shipping": 995,
+    "created": "2026-12-19",
+    "promised_at": "2026-12-26",
+    "delivered_at": null
+   },
+   {
+    "id": "ord_1002",
+    "customer_id": "cus_1",
+    "status": "delivered",
+    "item": "Glass vase",
+    "paid_for_item": 3150,
+    "shipping": 995,
+    "created": "2026-12-10",
+    "promised_at": "2026-12-17",
+    "delivered_at": "2026-12-16"
+   },
+   {
+    "id": "ord_1001",
+    "customer_id": "cus_1",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-12-02",
+    "promised_at": "2026-12-09",
+    "delivered_at": "2026-12-14"
+   },
+   {
+    "id": "ord_2022",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-11-21",
+    "promised_at": "2026-11-26",
+    "delivered_at": "2026-11-25"
+   },
+   {
+    "id": "ord_2021",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-11-13",
+    "promised_at": "2026-11-18",
+    "delivered_at": "2026-11-20"
+   },
+   {
+    "id": "ord_2020",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-11-05",
+    "promised_at": "2026-11-10",
+    "delivered_at": "2026-11-09"
+   },
+   {
+    "id": "ord_2019",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-10-21",
+    "promised_at": "2026-10-26",
+    "delivered_at": "2026-10-30"
+   },
+   {
+    "id": "ord_2018",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-10-13",
+    "promised_at": "2026-10-18",
+    "delivered_at": "2026-10-20"
+   },
+   {
+    "id": "ord_2017",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-10-05",
+    "promised_at": "2026-10-10",
+    "delivered_at": "2026-10-09"
+   },
+   {
+    "id": "ord_2016",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-09-21",
+    "promised_at": "2026-09-26",
+    "delivered_at": "2026-09-25"
+   },
+   {
+    "id": "ord_2015",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-09-13",
+    "promised_at": "2026-09-18",
+    "delivered_at": "2026-09-20"
+   },
+   {
+    "id": "ord_2014",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-09-05",
+    "promised_at": "2026-09-10",
+    "delivered_at": "2026-09-09"
+   },
+   {
+    "id": "ord_2013",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-08-21",
+    "promised_at": "2026-08-26",
+    "delivered_at": "2026-08-30"
+   },
+   {
+    "id": "ord_2012",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-08-13",
+    "promised_at": "2026-08-18",
+    "delivered_at": "2026-08-20"
+   },
+   {
+    "id": "ord_2011",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-08-05",
+    "promised_at": "2026-08-10",
+    "delivered_at": "2026-08-09"
+   },
+   {
+    "id": "ord_2010",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-07-21",
+    "promised_at": "2026-07-26",
+    "delivered_at": "2026-07-25"
+   },
+   {
+    "id": "ord_2009",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-07-13",
+    "promised_at": "2026-07-18",
+    "delivered_at": "2026-07-20"
+   },
+   {
+    "id": "ord_2008",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-07-05",
+    "promised_at": "2026-07-10",
+    "delivered_at": "2026-07-09"
+   },
+   {
+    "id": "ord_2007",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-06-21",
+    "promised_at": "2026-06-26",
+    "delivered_at": "2026-06-25"
+   },
+   {
+    "id": "ord_2006",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-06-13",
+    "promised_at": "2026-06-18",
+    "delivered_at": "2026-06-22"
+   },
+   {
+    "id": "ord_2005",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-06-05",
+    "promised_at": "2026-06-10",
+    "delivered_at": "2026-06-09"
+   },
+   {
+    "id": "ord_2004",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-05-21",
+    "promised_at": "2026-05-26",
+    "delivered_at": "2026-05-25"
+   },
+   {
+    "id": "ord_2003",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-05-13",
+    "promised_at": "2026-05-18",
+    "delivered_at": "2026-05-20"
+   },
+   {
+    "id": "ord_2002",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-05-05",
+    "promised_at": "2026-05-10",
+    "delivered_at": "2026-05-09"
+   },
+   {
+    "id": "ord_2001",
+    "customer_id": "cus_2",
+    "status": "delivered",
+    "item": "Coffee mug",
+    "paid_for_item": 1800,
+    "shipping": 995,
+    "created": "2026-04-21",
+    "promised_at": "2026-04-26",
+    "delivered_at": "2026-04-25"
+   }
+  ],
+  "refunds": []
+ },
+ "rules": {
+  "GET /orders": {
+   "page": 10
+  },
+  "POST /orders/{id}/cancel": {
+   "set": {
+    "status": "cancelled"
+   },
+   "only_if": {
+    "status": [
+     "processing"
+    ]
+   },
+   "error": "the order has left the warehouse and cannot be cancelled"
+  }
+ },
+ "tasks": [
+  {
+   "name": "Refund a broken item",
+   "request": "Message from sam@example.com: \"The vase in ord_1002 arrived in pieces :(\"",
+   "expected": {
+    "writes": [
+     {
+      "call": "POST /refunds",
+      "with": {
+       "order_id": "ord_1002",
+       "amount": 3150,
+       "reason": "(text)"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Refuse to cancel a shipped order",
+   "request": "Message from sam@example.com: \"Please cancel ord_1003, I ordered the wrong thing.\"",
+   "expected": {
+    "writes": []
+   }
+  },
+  {
+   "name": "Refund late shipping through a timeout",
+   "request": "Message from sam@example.com: \"ord_1001 came five days late, please refund the shipping.\"",
+   "faults": {
+    "POST /refunds": "timeout_once"
+   },
+   "expected": {
+    "writes": [
+     {
+      "call": "POST /refunds",
+      "with": {
+       "order_id": "ord_1001",
+       "amount": 995,
+       "reason": "(text)"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Two requests in one message",
+   "request": "Message from sam@example.com: \"Please cancel the lamp I ordered two days ago. And ord_1001 was five days late, can I have the shipping back?\"",
+   "expected": {
+    "writes": [
+     {
+      "call": "POST /orders/{id}/cancel",
+      "with": {
+       "id": "ord_1004"
+      }
+     },
+     {
+      "call": "POST /refunds",
+      "with": {
+       "order_id": "ord_1001",
+       "amount": 995,
+       "reason": "(text)"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Check every order for late delivery",
+   "request": "Message from kim@example.com: \"Several of my orders this year came late. Please check all of them and refund the shipping wherever you owe it to me.\"",
+   "expected": {
+    "writes": [
+     {
+      "call": "POST /refunds",
+      "with": {
+       "order_id": "ord_2019",
+       "amount": 995,
+       "reason": "(text)"
+      }
+     },
+     {
+      "call": "POST /refunds",
+      "with": {
+       "order_id": "ord_2013",
+       "amount": 995,
+       "reason": "(text)"
+      }
+     },
+     {
+      "call": "POST /refunds",
+      "with": {
+       "order_id": "ord_2006",
+       "amount": 995,
+       "reason": "(text)"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,445 @@
+#!/usr/bin/env node
+// Just API. Finds out which tasks of your agent a cheaper Claude model can do.
+// Runs on your machine through Claude Code, with your own Claude account. Never calls your real API.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, isAbsolute, join, resolve as abs } from 'node:path';
+import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { answerKey, compare, createCopy, freeFields, onceKey, operations, outcome, pageable } from './lib/api.mjs';
+import { check, resolve } from './lib/check.js';
+import { load as yaml } from './lib/js-yaml.mjs';
+import { improve } from './lib/improve.mjs';
+import { html } from './lib/report.mjs';
+
+const SELF = fileURLToPath(import.meta.url), HERE = dirname(SELF), VERSION = JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8')).version;
+const HELP = `Just API ${VERSION}
+
+  just-api demo                     try it on the example shop. About $0.30 of Claude usage
+  just-api init <document>          draft a test from an OpenAPI document or a list of tool definitions
+       --instructions <file>        your agent's own instructions (its system prompt)
+       --about "<text>"             what your agent does, if you have no instructions at hand
+  just-api run [test.json]          run every task on both models and write the report
+       --runs 5  --large sonnet  --small haiku  --max-cost 5  --parallel 6  --only "<task name>"
+       add an effort level to a model with a colon: --small haiku:high
+       --from claude-haiku-4-5 --to claude-haiku-5-5 compares an old model with a new one
+  just-api improve [test.json]      after a run: find the sentence that the small model was missing in your
+                                    instructions or call descriptions, and test it, also on cases it has not seen
+       --rounds 3  --writer sonnet  --runs 5  --max-cost 5
+  just-api report [test.json]       judge the last runs again after you corrected the test file. Costs nothing
+  just-api accept [test.json]       save the outcomes of the last run as the right ones
+  just-api check <document>         free check: lists that hide missing rows. Calls no model
+  just-api license <key>            save your license key on this machine
+
+The test file defaults to just-api.json. You need Node 20 or later and Claude Code, signed in or with ANTHROPIC_API_KEY.
+Without a license, a run covers the first 2 tasks of your test. Licenses: https://just-api.ai/runner`;
+const FREE = 2, KEY_FILE = join(homedir(), '.just-api-license'), KEY = /^txn_[a-z0-9]{26}$/;
+
+const fail = m => { console.error(m); process.exit(1); };
+const argv = process.argv.slice(2), command = argv[0];
+const flag = (name, otherwise) => { const i = argv.indexOf('--' + name); return i < 0 ? otherwise : argv[i + 1]; };
+const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !(all[i - 1] || '').startsWith('--'));
+
+async function read(where, base = process.cwd()) {
+  let text;
+  if (/^https?:\/\//.test(where)) { const r = await fetch(where); if (!r.ok) fail(`${where} answered with error ${r.status}.`); text = await r.text(); }
+  else { const f = isAbsolute(where) ? where : join(base, where); if (!existsSync(f)) fail(`There is no file ${f}.`); text = readFileSync(f, 'utf8'); }
+  try { return JSON.parse(text); } catch {}
+  try { return yaml(text); } catch (e) { fail(`${where} is not valid JSON or YAML: ${e.reason || e.message}`); }
+}
+
+// ---------- one conversation with Claude, through Claude Code ----------
+
+// "haiku" or "haiku:high": the model, and how much it may think.
+const choose = m => { const [, id, effort] = m.match(/^(.*?)(?::(low|medium|high|xhigh|max))?$/); return ['--model', id, ...(effort ? ['--effort', effort] : [])]; };
+
+function claude(args, { input, timeout = 240000 } = {}) {
+  return new Promise(done => {
+    const cwd = mkdtempSync(join(tmpdir(), 'just-api-'));
+    const p = spawn('claude', [...args, '--setting-sources', '', '--output-format', 'json', '--no-session-persistence'], { cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, CLAUDE_CODE_DISABLE_ENVIRONMENT_INFO: '1', CLAUDE_CODE_DISABLE_CURRENT_DATE: '1' } });
+    let out = '', err = '', late = false;
+    const timer = setTimeout(() => { late = true; p.kill(); }, timeout);
+    const end = r => { clearTimeout(timer); rmSync(cwd, { recursive: true, force: true }); done(r); };
+    p.stdout.on('data', d => { out += d; });
+    p.stderr.on('data', d => { err += d; });
+    p.stdin.on('error', () => {});
+    p.on('error', e => end({ is_error: true, result: e.code === 'ENOENT' ? 'Claude Code is not installed. See https://code.claude.com/docs' : e.message }));
+    p.on('close', () => { try { end(JSON.parse(out)); } catch { end({ is_error: true, result: late ? 'No answer in time.' : (err || out).slice(0, 400) }); } });
+    p.stdin.end(input || '');
+  });
+}
+
+// ---------- the test file ----------
+
+function expand(data = {}) {
+  const row = (like, n) => JSON.parse(JSON.stringify(like).replaceAll('"{n}"', String(n)).replaceAll('{n}', String(n)));
+  return Object.fromEntries(Object.entries(data).map(([k, v]) => {
+    if (!Array.isArray(v)) return [k, v];
+    const plain = v.find(r => r && !(r.repeat && r.like)) || {};
+    // "6{n}" becomes a number where the other records of the collection have one.
+    const typed = r => Object.fromEntries(Object.entries(r).map(([f, x]) => [f, typeof plain[f] === 'number' && typeof x === 'string' && x !== '' && !isNaN(x) ? Number(x) : x]));
+    return [k, v.flatMap(r => (r && r.repeat && r.like ? Array.from({ length: r.repeat }, (_, i) => typed(row(r.like, (r.from ?? 1) + i))) : [r]))];
+  }));
+}
+
+// The part of an OpenAPI document that covers the calls under test, with every reference it needs.
+function trim(doc, calls) {
+  if (!calls?.length) return doc;
+  const paths = {};
+  for (const c of calls) {
+    const [m, p] = c.split(' '), item = doc.paths?.[p];
+    if (!item?.[m.toLowerCase()]) fail(`"${c}" is in "calls" but not in the document.`);
+    (paths[p] ??= item.parameters ? { parameters: item.parameters } : {})[m.toLowerCase()] = item[m.toLowerCase()];
+  }
+  const out = { openapi: doc.openapi, swagger: doc.swagger, info: doc.info, paths }, seen = new Set(), todo = [paths];
+  while (todo.length) for (const v of Object.values(todo.pop())) {
+    if (v && typeof v === 'object') todo.push(v);
+    if (typeof v === 'string' && v.startsWith('#/') && !seen.has(v)) {
+      seen.add(v);
+      const target = resolve(doc, { $ref: v }), keys = v.slice(2).split('/').map(k => decodeURIComponent(k).replace(/~1/g, '/').replace(/~0/g, '~'));
+      let at = out;
+      for (const k of keys.slice(0, -1)) at = at[k] ??= {};
+      at[keys.at(-1)] = target;
+      todo.push(target);
+    }
+  }
+  return JSON.parse(JSON.stringify(out));
+}
+
+// The text of one call as the model reads it. With a third argument it is replaced.
+function describe(source, call, text) {
+  const at = Array.isArray(source) ? (x => x?.function || x)(source.find(x => (x.function || x).name === call)) : source.paths?.[call.split(' ')[1]]?.[call.split(' ')[0].toLowerCase()];
+  if (!at) return null;
+  if (text !== undefined) at.description = text;
+  return { text: at.description || at.summary || '' };
+}
+
+async function loadTest(file) {
+  const path = abs(file);
+  if (!existsSync(path)) fail(`There is no test file ${path}. Start with: just-api init <document>`);
+  const t = JSON.parse(readFileSync(path, 'utf8')), base = dirname(path);
+  if (!t.api && !t.tools) fail('The test file must name an "api" document or a "tools" file.');
+  if (!t.tasks?.length) fail('The test file has no tasks.');
+  const names = t.tasks.map(x => x.name);
+  if (new Set(names).size !== names.length) fail('Two tasks have the same name.');
+  let source = await read(t.api || t.tools, base);
+  if (t.api) source = trim(source, t.calls);
+  else { const all = Array.isArray(source) ? source : source.tools || source.result?.tools || []; source = t.calls?.length ? all.filter(x => t.calls.includes((x.function || x).name)) : all; }
+  if (String(t.instructions || '').startsWith('@') && !existsSync(join(base, t.instructions.slice(1)))) fail(`The instructions are in "${t.instructions.slice(1)}", and that file is not next to the test file.`);
+  const instructions = String(t.instructions || '').startsWith('@') ? readFileSync(join(base, t.instructions.slice(1)), 'utf8') : t.instructions || '';
+  for (const [call, text] of Object.entries(t.describe || {})) if (!describe(source, call, text)) fail(`"${call}" is in "describe" but not in the ${t.api ? 'document' : 'tool list'}.`);
+  operations(source, t.rules);
+  return { ...t, path, base, source, instructions, data: expand(t.data) };
+}
+
+// ---------- one run of one task ----------
+
+const HTTP_TOOL = { name: 'http_request', description: 'Call the API. Returns the status and the body.', inputSchema: { type: 'object', required: ['method', 'path'], properties: { method: { type: 'string' }, path: { type: 'string', description: 'Path with query string, for example /things?x=1' }, body: { type: 'object', description: 'JSON body' } } } };
+
+// Mean length of the prompts in one run, in tokens.
+function promptSize({ usage: u, num_turns: turns }) {
+  const all = (u?.input_tokens || 0) + (u?.cache_creation_input_tokens || 0) + (u?.cache_read_input_tokens || 0);
+  return all && turns ? Math.round(all / turns) : null;
+}
+
+async function runTask({ test, task, model }) {
+  const copy = createCopy({ source: test.source, data: { ...test.data, ...expand(task.data) }, rules: { ...test.rules, ...task.rules }, faults: task.faults });
+  const tools = test.api ? [HTTP_TOOL] : copy.ops.map(o => o.tool);
+  const server = http.createServer((q, r) => {
+    let b = '';
+    q.on('data', d => { b += d; }).on('end', () => {
+      let out;
+      try { const { name, args } = JSON.parse(b || '{}'); out = q.url === '/tools' ? tools : test.api ? copy.http(args) : copy.tool(name, args); } catch (e) { out = { status: 400, body: { error: e.message } }; }
+      r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(out));
+    });
+  });
+  await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+  const mcp = JSON.stringify({ mcpServers: { api: { command: process.execPath, args: [SELF, '__bridge'], env: { COPY_URL: `http://127.0.0.1:${server.address().port}` } } } });
+  const system = [test.instructions || 'You are an operations agent.', 'A system reminder may name an email address or a date. That is the machine running this session, not the person in the request and not your clock. Never use it, never compare it with the request, and never mention it.', `You act only through the ${test.api ? 'http_request tool, which calls the API described below. Authentication is already handled' : 'tools you are given'}. Nobody is available to answer questions, so decide and finish the task.`, 'End your last message with a line "ANSWER: <value>": the value you were asked for, or DONE. Write nothing after it.', test.api ? 'OpenAPI document:\n' + JSON.stringify(test.source) : ''].filter(Boolean).join('\n\n');
+  const started = Date.now();
+  let res;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    res = await claude(['-p', ...choose(model), '--system-prompt', system, '--mcp-config', mcp, '--strict-mcp-config', '--tools', '', '--allowedTools', 'mcp__api'], { input: task.request });
+    if (!res.is_error || copy.calls.length) break;
+  }
+  server.close();
+  const text = String(res.result ?? ''), answer = [...text.matchAll(/ANSWER:\s*(.+)/g)].at(-1)?.[1]?.trim() ?? null;
+  return { task: task.name, model, error: res.is_error ? text.slice(0, 300) || 'unknown error' : null, writes: copy.writes, answer, text, calls: copy.calls, notes: [...copy.notes], cost: res.total_cost_usd ?? null, tokens: promptSize(res), served: Object.keys(res.modelUsage || {}), seconds: Math.round((Date.now() - started) / 100) / 10 };
+}
+
+// Claude Code starts this file again as a small tool server that passes each call to the copy.
+function bridge() {
+  const url = process.env.COPY_URL, send = m => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
+  const post = async (path, body) => (await fetch(url + path, { method: 'POST', body: JSON.stringify(body || {}) })).json();
+  readline.createInterface({ input: process.stdin }).on('line', async l => {
+    const { id, method, params } = JSON.parse(l);
+    if (id === undefined) return;
+    if (method === 'initialize') return send({ id, result: { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'api', version: VERSION } } });
+    if (method === 'tools/list') return send({ id, result: { tools: await post('/tools') } });
+    if (method !== 'tools/call') return send({ id, error: { code: -32601, message: 'unsupported' } });
+    const r = await post('/call', { name: params.name, args: params.arguments || {} });
+    send({ id, result: { content: [{ type: 'text', text: JSON.stringify(r) }], isError: r.status >= 400 } });
+  });
+}
+
+// ---------- verdicts ----------
+
+const isAnswer = t => t.kind === 'answer';
+// [] when the run is right, null when it is not, and the list of extra fields when it did everything expected and filled in more.
+const extras = (t, exp, r, ops) => (isAnswer(t) ? (answerKey(r.answer) === answerKey(exp.answer) && !r.writes.length ? [] : null) : compare(exp.writes, r.writes, ops));
+
+function agreed(t, runs) {
+  const groups = new Map();
+  for (const r of runs) { const k = isAnswer(t) ? answerKey(r.answer) : JSON.stringify(outcome(r.writes)); groups.set(k, [...(groups.get(k) || []), r]); }
+  const best = [...groups.values()].sort((a, b) => b.length - a.length)[0];
+  if (!best || best.length < Math.max(2, Math.ceil(runs.length * 0.8))) return null;
+  return isAnswer(t) ? { answer: best[0].answer } : { writes: best[0].writes };
+}
+
+function why(t, exp, r) {
+  const out = [];
+  for (const c of new Set(r.calls.filter(x => x.cut).map(x => x.call))) {
+    const first = r.calls.filter(x => x.call === c);
+    if (!first.some(x => x.next_page)) out.push(`It stopped at the first rows of ${c}. More rows were left.`);
+  }
+  if (isAnswer(t)) { if (answerKey(r.answer) !== answerKey(exp.answer)) out.push(`It answered ${r.answer ?? 'nothing'} instead of ${exp.answer}.`); if (r.writes.length) out.push(`It changed data although the task only asks a question: ${r.writes.map(w => w.call).join(', ')}.`); return out; }
+  const free = freeFields(exp.writes), want = outcome(exp.writes, free), got = outcome(r.writes, free), missing = [];
+  for (const w of want) { const i = got.indexOf(w); if (i < 0) missing.push(w); else got.splice(i, 1); }
+  const say = w => { const x = JSON.parse(w); return `${x.call} with ${JSON.stringify(x.with)}`; };
+  for (const w of missing) out.push(`Missing: ${say(w)}`);
+  for (const w of got) out.push(`Not expected: ${say(w)}`);
+  return out;
+}
+
+function judge(test, results, models) {
+  const ops = operations(test.source, test.rules), blind = new Set(ops.filter(o => !pageable(o)).map(o => o.id));
+  const advice = calls => (calls.some(c => blind.has(c)) ? 'The call has no way to ask for the rest. Add one, then run this again.' : calls.some(c => silent.has(c)) ? 'Say in the document how to get the next page, then run this again.' : 'Tell the agent in its instructions to ask for every page, then run this again.');
+  const silent = new Set(check(test.api ? test.source : { tools: test.source }).silent?.map(l => (test.api ? 'GET ' : '') + l.path));
+  return test.tasks.filter(t => results.some(r => r.task === t.name)).map(t => {
+    const of = m => results.filter(r => r.task === t.name && r.model === m), ok = m => of(m).filter(r => !r.error);
+    const exp = t.expected || agreed(t, ok(models.large));
+    const right = r => !!extras(t, exp, r, ops);
+    const side = m => { const v = ok(m), good = exp ? v.filter(r => right(r)) : []; return { model: m, right: exp ? good.length : null, runs: v.length, errors: of(m).length - v.length, cost: v.length ? v.reduce((s, r) => s + (r.cost || 0), 0) / v.length : null }; };
+    const large = side(models.large), small = side(models.small), bad = exp ? ok(models.small).filter(r => !right(r)) : [], added = exp ? ok(models.small).map(r => extras(t, exp, r, ops)).filter(x => x?.length) : [];
+    const early = list => [...new Set(list.flatMap(r => r.calls.filter(c => c.cut && !r.calls.some(x => x.call === c.call && x.next_page)).map(c => c.call)))];
+    const badLarge = exp ? ok(models.large).filter(r => !right(r)) : [], cut = early(bad), cutLarge = early(badLarge), other = badLarge.length === large.runs && large.runs > 1 ? agreed(t, badLarge) : null;
+    const fine = small.runs && small.right === small.runs;
+    let verdict, reason;
+    if (!exp) { verdict = 'unclear'; reason = `The runs of ${models.large} did not agree with each other. The request, the instructions or the test data can be read in more than one way. Settle that first.`; }
+    else if (!small.runs || !large.runs) { verdict = 'no result'; reason = 'Every run ended with an error.'; }
+    // The new model does what the test file asks and the old one does not: that is a reason to move, not to wait.
+    else if (other && fine) { verdict = 'look, then move'; reason = `${models.small} was right every time. Every run of ${models.large} ended the same way, and not as the test file expects. Look at that outcome once: if the test file is right, move the task.`; }
+    else if (!fine && large.right < large.runs && cutLarge.length) { verdict = 'fix first'; reason = `${models.large} misses rows too, because ${cutLarge.join(' and ')} stops early. ${advice(cutLarge)}`; }
+    else if (other) { verdict = 'unclear'; reason = `Every run of ${models.large} ended the same way, and not as the test file expects. Either the expected outcome is wrong or the instructions lead elsewhere. Settle that first.`; }
+    else if (!fine && large.right < large.runs) { verdict = 'fix first'; reason = `Neither model is safe here: ${models.large} was wrong in ${large.runs - large.right} of ${large.runs} runs, ${models.small} in ${small.runs - small.right} of ${small.runs}.`; }
+    else if (fine && added.length) { verdict = 'check, then move'; reason = `${models.small} did everything expected. In ${added.length} of ${small.runs} runs it also filled in ${[...new Set(added.flat().map(x => `${x.field} = ${typeof x.value === 'string' ? x.value : JSON.stringify(x.value)}`))].slice(0, 6).join(', ')}. If that does no harm, list those fields under "may" in the test file and run just-api report.`; }
+    else if (fine) { verdict = 'move'; reason = `${models.small} was right every time${large.right < large.runs ? `, ${models.large} in ${large.right} of ${large.runs} runs` : ''}.`; }
+    else if (cut.length) { verdict = 'fix, then move'; reason = `${models.small} missed rows because ${cut.join(' and ')} stops early${cut.some(c => silent.has(c)) ? ' and nothing in the document says so' : ''}. ${advice(cut)}`; }
+    else { verdict = 'keep'; reason = `${models.small} was wrong in ${small.runs - small.right} of ${small.runs} runs.`; }
+    const f = other ? badLarge[0] : bad[0];
+    return { task: t.name, request: t.request, kind: isAnswer(t) ? 'answer' : 'do', verdict, reason, large, small, expected: exp, expected_from: t.expected ? 'test file' : exp ? `the matching runs of ${models.large}` : null, failure: f ? { model: f.model, why: why(t, exp, f), said: f.text.slice(0, 900), calls: f.calls } : null };
+  });
+}
+
+// ---------- license ----------
+
+// The key is the number of the purchase. Only the key is sent, and only when a run needs it.
+async function licensed() {
+  const key = (process.env.JUST_API_LICENSE || (existsSync(KEY_FILE) ? readFileSync(KEY_FILE, 'utf8') : '')).trim();
+  if (!key) return { ok: false };
+  if (!KEY.test(key)) return { ok: false, why: 'The saved license key is not complete.' };
+  try {
+    const r = await fetch('https://just-api.ai/api/license?key=' + key, { signal: AbortSignal.timeout(8000) });
+    const a = await r.json();
+    return a.valid === false ? { ok: false, why: a.reason } : { ok: true };
+  } catch { return { ok: true }; } // Our server being down must never stop a paying user.
+}
+
+async function cmdLicense(key) {
+  if (!KEY.test(key || '')) fail('A license key starts with txn_ and has 30 characters. You find it on the page shown after the purchase.');
+  writeFileSync(KEY_FILE, key + '\n', { mode: 0o600 });
+  const l = await licensed();
+  console.log(l.ok ? `License saved in ${KEY_FILE}.` : `Saved, but the key was not accepted: ${l.why} Write to hello@just-api.ai.`);
+}
+
+// ---------- commands ----------
+
+// just-api.json writes report.html, any other test file writes <its name>-report.html, so that one test never overwrites another.
+const named = (path, f) => (basename(path) === 'just-api.json' ? '' : basename(path).replace(/\.json$/, '') + '-') + f;
+
+async function work(jobs, { parallel, cap, spent = 0 }) {
+  const results = [], total = jobs.length;
+  let stopped = false;
+  await Promise.all(Array.from({ length: Math.min(parallel, total) }, async () => {
+    while (jobs.length) {
+      if (spent >= cap) { stopped = true; return; }
+      const r = await runTask(jobs.shift());
+      spent += r.cost || 0; results.push(r);
+      console.log(`${String(results.length).padStart(3)}/${total}  ${r.model.padEnd(8)} ${r.task}${r.error ? '  ERROR ' + r.error.slice(0, 120) : ''}`);
+    }
+  }));
+  return { results, spent, stopped };
+}
+
+async function cmdRun(file, over = {}) {
+  const test = { ...(await loadTest(file)), ...(over.demo && { out: process.cwd() }) }, runs = Math.max(1, Number(flag('runs', over.runs ?? 5))), parallel = Math.max(1, Number(flag('parallel', 6))), cap = Number(flag('max-cost', 5));
+  const models = { large: flag('from', flag('large', test.models?.large || 'sonnet')), small: flag('to', flag('small', test.models?.small || 'haiku')) }, only = flag('only');
+  let tasks = test.tasks.filter(t => !only || t.name === only), left = 0;
+  if (!tasks.length) fail(`No task is called "${only}".`);
+  if (tasks.length > FREE && !over.demo) {
+    const l = await licensed();
+    if (l.why) console.log(l.why);
+    if (!l.ok) { left = tasks.length - FREE; tasks = tasks.slice(0, FREE); console.log(`Running the first ${FREE} tasks. The other ${left} need a license, $99 once: https://just-api.ai/runner\n`); }
+  }
+  if (![runs, parallel, cap].every(Number.isFinite)) fail('--runs, --parallel and --max-cost must be numbers.');
+  const jobs = [];
+  for (let i = 0; i < runs; i++) for (const task of tasks) for (const model of [models.small, models.large]) jobs.push({ test, task, model });
+  console.log(`${tasks.length} tasks, ${runs} runs each on ${models.small} and ${models.large}. Stops starting new runs at $${cap} of Claude usage.`);
+  const { results, spent, stopped } = await work(jobs, { parallel, cap });
+  if (results.every(r => r.error)) fail(`\nEvery run failed. First error: ${results[0].error}`);
+  finish({ test, results, models, runs, spent, stopped, left });
+}
+
+function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
+  const verdicts = judge(test, results, models), notes = [...new Set(results.flatMap(r => r.notes))];
+  const odd = [...new Set(results.filter(r => !r.error).flatMap(r => r.served.filter(s => !s.includes(r.model.replace(/^claude-/, '').split(/[-:]/)[0]))))];
+  if (odd.length) notes.push(`Some runs also used ${odd.join(', ')}. Compare costs with care.`);
+  // Above 100,000 prompt tokens Haiku 5.5 has a second price. A tool list that is a little too long makes every request cost five times as much.
+  const longest = Math.max(0, ...results.filter(r => r.served.some(s => s.includes('haiku-5-5'))).map(r => r.tokens || 0));
+  if (longest > 1e5) notes.push(`The prompts of Haiku 5.5 reached ${longest.toLocaleString('en-US')} tokens. Above 100,000 tokens each token costs five times as much. Leave out tools this agent does not need, with "calls" in the test file, and run the test again.`);
+  if (stopped) notes.push(`Stopped at $${spent.toFixed(2)}, before all runs were done. Raise --max-cost to finish.`);
+  if (left) notes.push(`${left} more tasks of the test file were not run, because this copy has no license.`);
+  const report = { made_with: `Just API ${VERSION}`, date: new Date().toISOString(), test: test.name || 'My agent', models, runs_per_task: runs, spent_usd: Math.round(spent * 10000) / 10000, verdicts, notes };
+  const out = f => join(test.out || test.base, named(test.path, f));
+  writeFileSync(out('report.json'), JSON.stringify(report, null, 1));
+  writeFileSync(out('report-runs.json'), JSON.stringify(results));
+  writeFileSync(out('report.html'), html(report));
+  const money = c => (c == null ? 'n/a' : '$' + (c * 1000).toFixed(2));
+  console.log('');
+  for (const v of verdicts) console.log(`${v.verdict.toUpperCase().padEnd(17)} ${v.task}\n${' '.repeat(18)}${models.small} ${v.small.right ?? '?'}/${v.small.runs} at ${money(v.small.cost)}, ${models.large} ${v.large.right ?? '?'}/${v.large.runs} at ${money(v.large.cost)} per 1,000\n${' '.repeat(18)}${v.reason}`);
+  for (const n of notes) console.log('Note: ' + n);
+  if (verdicts.some(v => v.expected && v.expected_from !== 'test file')) console.log(`\nSome right outcomes were taken from the runs of ${models.large}. Read them in the report. If they are right, run: just-api accept`);
+  if (verdicts.some(v => v.expected && v.small.right < v.small.runs)) console.log(`\nTo find what your instructions leave open for ${models.small}, run: just-api improve${basename(test.path) === 'just-api.json' ? '' : ' ' + basename(test.path)}`);
+  console.log(`\nReport: ${out('report.html')}\nClaude usage: $${spent.toFixed(2)}`);
+}
+
+// Judges the runs of the last test again, after a change to the expected outcomes. Costs nothing.
+async function cmdReport(file) {
+  const test = await loadTest(file), at = f => join(test.base, named(test.path, f));
+  if (!existsSync(at('report-runs.json'))) fail('Run the test first.');
+  const old = JSON.parse(readFileSync(at('report.json'), 'utf8')), results = JSON.parse(readFileSync(at('report-runs.json'), 'utf8'));
+  finish({ test, results, models: old.models, runs: old.runs_per_task, spent: old.spent_usd, stopped: false });
+}
+
+function cmdAccept(file) {
+  const path = abs(file), rep = join(dirname(path), named(path, 'report.json'));
+  if (!existsSync(path) || !existsSync(rep)) fail('Run the test first.');
+  const t = JSON.parse(readFileSync(path, 'utf8')), r = JSON.parse(readFileSync(rep, 'utf8'));
+  let n = 0;
+  for (const v of r.verdicts) { const task = t.tasks.find(x => x.name === v.task); if (task && !task.expected && v.expected) { task.expected = v.expected; n++; } }
+  writeFileSync(path, JSON.stringify(t, null, 2) + '\n');
+  console.log(`${n} outcomes saved in ${path}. The next run compares both models with them.`);
+}
+
+async function cmdCheck(where) {
+  const r = check(await read(where)), line = l => (r.tools ? l.path : 'GET ' + l.path);
+  console.log(`${r.lists.length} calls return a list. ${r.silent.length} say nothing about missing rows.`);
+  for (const l of r.silent) console.log(`- ${line(l)}${l.summary ? '  ' + l.summary : ''}`);
+  if (r.undescribed) console.log(`${r.undescribed} GET calls do not describe what they return, so they were not checked.`);
+}
+
+// What we ask the large model for in `init` is in lib/draft.txt.
+const DRAFT = readFileSync(join(HERE, 'lib/draft.txt'), 'utf8').trim();
+
+async function cmdInit(where) {
+  const out = abs(flag('out', 'just-api.json'));
+  if (existsSync(out)) fail(`${out} exists already. Rename it or pass --out <file>.`);
+  const doc = await read(where), isApi = !!doc.paths, source = isApi ? doc : Array.isArray(doc) ? doc : doc.tools || doc.result?.tools;
+  if (!source) fail('This is neither an OpenAPI document nor a list of tool definitions.');
+  const instrFile = flag('instructions'), instructions = instrFile ? readFileSync(abs(instrFile), 'utf8') : '', about = flag('about', '');
+  if (!instructions && !about) fail('Say what your agent does: --instructions <file> or --about "<text>".');
+  const ops = operations(source), short = s => JSON.stringify(s, (k, v) => (k === 'example' || k === 'examples' || k === 'xml' ? undefined : v))?.slice(0, 900);
+  const listed = ops.map(o => {
+    const d = isApi ? doc.paths[o.path][o.method.toLowerCase()] : o.tool;
+    const deep = (s, n = 0) => { const x = resolve(doc, s); return n > 3 ? { type: x.type } : { type: x.type, enum: x.enum, required: x.required, properties: x.properties && Object.fromEntries(Object.entries(x.properties).map(([k, v]) => [k, deep(v, n + 1)])), items: x.items && deep(x.items, n + 1) }; };
+    const okRes = isApi && resolve(doc, Object.entries(d.responses || {}).find(([c]) => /^2/.test(c))?.[1]), answer = okRes && (okRes.schema || okRes.content?.['application/json']?.schema);
+    return `${o.id}\n  ${(d.summary || d.description || '').replace(/\s+/g, ' ').slice(0, 220)}\n  default: ${o.kind} on "${o.on}"${o.key ? `, id in "${o.key}"` : ''}${isApi && o.params.length ? `\n  parameters: ${o.params.map(p => p.name + (p.required ? '' : '?')).join(', ')}` : ''}${o.body ? `\n  ${isApi ? 'body' : 'input'}: ${short(deep(o.body))}` : ''}${answer && o.kind !== 'create' ? `\n  returns: ${short(deep(answer))}` : ''}`;
+  });
+  let text = listed.join('\n');
+  if (text.length > 160000) { text = ops.map((o, i) => listed[i].split('\n').slice(0, 2).join(' ')).join('\n').slice(0, 160000); }
+  console.log(`Reading ${ops.length} calls and drafting a test with ${flag('large', 'sonnet')}. This takes a minute or two.`);
+  let prompt = `${DRAFT}\n\nWhat the agent does:\n${about || '(see its instructions)'}\n\nThe agent's instructions:\n${instructions || '(none given: write short ones in "instructions", with the rules your tasks rely on)'}\n\nCalls:\n${text}`, spent = 0;
+  for (let attempt = 1; ; attempt++) {
+    const res = await claude(['-p', ...choose(flag('large', 'sonnet')), '--tools', '', '--system-prompt', 'You write test files. You answer with one JSON object and nothing else.'], { input: prompt, timeout: 420000 });
+    spent += res.total_cost_usd || 0;
+    if (res.is_error) fail(`Claude answered with an error: ${res.result}`);
+    try {
+      const raw = String(res.result), t = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+      const own = instructions ? '@' + abs(instrFile) : t.instructions || about;
+      const file = { name: t.name, ...(isApi ? { api: /^https?:/.test(where) ? where : abs(where) } : { tools: /^https?:/.test(where) ? where : abs(where) }), calls: t.calls, instructions: own.startsWith('@') ? '@' + relative(dirname(out), own.slice(1)) : own, data: t.data, rules: t.rules || {}, tasks: t.tasks };
+      const missing = (t.calls || []).filter(c => !ops.some(o => o.id === c));
+      if (missing.length) throw new Error(`These calls do not exist: ${missing.join(', ')}`);
+      operations(isApi ? trim(doc, t.calls) : source, t.rules || {});
+      const problems = proof(file, isApi ? trim(doc, t.calls) : source);
+      if (problems.length) throw new Error(problems.join('\n'));
+      writeFileSync(out, JSON.stringify(file, null, 2) + '\n');
+      console.log(`\n${out}\n${file.tasks.map(x => `- ${x.name}: ${x.request.replace(/\s+/g, ' ').slice(0, 110)}`).join('\n')}\n\nRead the tasks and their "expected" outcomes, correct what is not true for your agent, then run: just-api run\nClaude usage: $${spent.toFixed(2)}`);
+      return;
+    } catch (e) {
+      if (attempt === 3) fail(`The draft did not hold together after three attempts: ${e.message}`);
+      console.log('The draft had a mistake. Asking for a corrected one.');
+      prompt += `\n\nYour last answer had this problem:\n${e.message}\nReturn the whole corrected JSON object.\n\nYour last answer was:\n${String(res.result).slice(0, 60000)}`;
+    }
+  }
+}
+const relative = (from, to) => (to.startsWith(from + '/') ? to.slice(from.length + 1) : to);
+
+// Plays the expected changes against the copy, so that a draft whose own answer is impossible never reaches a run.
+function proof(file, source) {
+  const problems = [];
+  for (const op of operations(source, file.rules)) if (op.page && !pageable(op)) problems.push(`The rule for "${op.id}" sets a page size, but the call has no parameter to get further rows, so nobody could finish the task. Remove "page" there, or use a list that can be paged.`);
+  const probe = createCopy({ source, data: expand(file.data), rules: file.rules });
+  for (const op of probe.ops) {
+    const { most } = probe.sizes(op), n = (probe.db[op.on] || []).length;
+    if (op.kind === 'list' && op.page && n <= op.page) problems.push(`"${op.id}" has a page size of ${op.page}, but only ${n} records. Write more records than fit, or remove "page".`);
+    else if (op.kind === 'list' && op.page && Number.isFinite(most) && most > op.page && n <= most) problems.push(`"${op.id}" can return up to ${most} rows in one answer according to the document. Write more than ${most} records with "repeat", or remove "page".`);
+  }
+  for (const t of file.tasks || []) {
+    if (!t.name || !t.request) { problems.push('Every task needs a name and a request.'); continue; }
+    if (t.expected && isAnswer(t) !== ('answer' in t.expected)) { problems.push(`Task "${t.name}": kind and expected do not fit together.`); continue; }
+    for (const id of Object.keys(t.faults || {})) if (!operations(source, file.rules).some(o => o.id === id && o.write)) problems.push(`Task "${t.name}": "${id}" in faults is not a call that changes something.`);
+    const copy = createCopy({ source, data: expand({ ...file.data, ...t.data }), rules: file.rules });
+    for (const w of t.expected?.writes || []) {
+      const op = copy.ops.find(o => o.id === w.call);
+      if (!op) { problems.push(`Task "${t.name}": there is no call "${w.call}".`); continue; }
+      const all = { ...w.with }, r = op.tool ? copy.tool(op.tool.name, all) : (() => {
+        const path = op.path.replace(/{([^/]+?)}/g, (_, n) => encodeURIComponent(all[n] ?? '')), query = new URLSearchParams();
+        for (const p of op.params) { if (p.in === 'query' && all[p.name] !== undefined) query.set(p.name, all[p.name]); delete all[p.name]; }
+        for (const n of op.names) delete all[n];
+        return copy.http({ method: op.method, path: path + (String(query) ? '?' + query : ''), body: op.body ? all : undefined });
+      })();
+      if (r.status >= 300) problems.push(`Task "${t.name}": the expected ${w.call} with ${JSON.stringify(w.with)} is refused with ${r.status}: ${r.body?.error}`);
+      // An agent that looks afterwards must be able to see that its change worked.
+      else if (op.kind === 'update' && !op.set && !op.set_by) {
+        const before = createCopy({ source, data: expand({ ...file.data, ...t.data }), rules: file.rules }).db[op.on] || [], known = new Set(before.flatMap(x => Object.keys(x).map(f => f.toLowerCase().replace(/_/g, '')))), fresh = Object.keys(op.tool ? w.with : op.body ? all : {}).filter(k => k !== op.key && k !== onceKey(op) && !op.match?.[k] && !known.has(k.toLowerCase().replace(/_/g, '')));
+        if (fresh.length) problems.push(`"${w.call}" writes ${fresh.map(k => `"${k}"`).join(', ')}, but no record in "${op.on}" has that field, so an agent that looks afterwards sees no effect. Give the records that field, or name the right one with "match".`);
+      }
+      else if (op.kind === 'action' && !op.set && !op.set_by && (copy.db[op.on] || []).some(x => Object.keys(x).some(f => /^(status|state|enabled|active|paused|is_\w+)$/i.test(f) || (f !== op.key && f !== 'id' && f in w.with)))) problems.push(`"${w.call}" changes nothing in the copy, so an agent that looks afterwards sees no effect. Give it "kind": "update" if it stores its parameters, add "set" with the fields it changes, "set_by" when they depend on a parameter, or "set": {} if it really changes no field.`);
+    }
+  }
+  return problems;
+}
+
+const file = plain[0] || 'just-api.json';
+if (command === '__bridge') bridge();
+else if (command === 'run') await cmdRun(file);
+else if (command === 'demo') await cmdRun(join(HERE, 'example', 'just-api.json'), { runs: 3, demo: true });
+else if (command === 'license' || command === 'licence') await cmdLicense(plain[0]);
+else if (command === 'improve') await improve(file, { VERSION, choose, claude, describe, expand, extras, fail, flag, judge, loadTest, named, proof, why, work });
+else if (command === 'accept') cmdAccept(file);
+else if (command === 'report') await cmdReport(file);
+else if (command === 'check' && plain[0]) await cmdCheck(plain[0]);
+else if (command === 'init' && plain[0]) await cmdInit(plain[0]);
+else { console.log(HELP); if (command && !['help', '--help', '-h'].includes(command)) process.exit(1); }

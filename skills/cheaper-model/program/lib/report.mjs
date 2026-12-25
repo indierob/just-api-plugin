@@ -1,0 +1,54 @@
+// The report as one HTML file with nothing to load from the network.
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const money = c => (c == null ? 'n/a' : '$' + (c * 1000).toFixed(2));
+const COLOR = { move: '#17633f', 'check, then move': '#8a5a00', 'look, then move': '#8a5a00', 'fix, then move': '#8a5a00', 'fix first': '#8a5a00', keep: '#a3262a', unclear: '#555', 'no result': '#555' };
+const NAME = { move: 'Move it', 'check, then move': 'Check the extra fields, then move it', 'look, then move': 'Look at the old outcome, then move it', 'fix, then move': 'Fix the API document, then move it', 'fix first': 'Fix first', keep: 'Keep it', unclear: 'Unclear', 'no result': 'No result' };
+
+const CSS = `:root{color-scheme:light}body{font:16px/1.55 system-ui,sans-serif;overflow-wrap:anywhere;color:#1c1b19;background:#fff;max-width:820px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:30px;line-height:1.2;margin:4px 0 10px}h2{font-size:20px;margin:0}h3{font-size:15px;margin:18px 0 4px}p,ul{margin:6px 0}small{color:#5c5953;font-size:14px}
+td,th{overflow-wrap:normal}table{border-collapse:collapse;width:100%;margin:22px 0}th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid #dedad2;vertical-align:top}th{font-size:14px}td.n{white-space:nowrap}
+section{border-top:1px solid #dedad2;padding:24px 0}b.v{display:block;margin:4px 0}code{font:13.5px ui-monospace,monospace;overflow-wrap:anywhere}blockquote{margin:8px 0;padding:10px 14px;background:#f5f3ee;white-space:pre-wrap;overflow-wrap:anywhere}ul{padding-left:20px}.scroll{overflow-x:auto}summary{cursor:pointer}`;
+
+function headline(r) {
+  const known = r.verdicts.filter(v => v.large.cost != null && v.small.cost != null), moved = known.filter(v => v.verdict === 'move');
+  const all = known.reduce((s, v) => s + v.large.cost, 0), after = known.reduce((s, v) => s + (v.verdict === 'move' ? v.small.cost : v.large.cost), 0);
+  const n = r.verdicts.length;
+  if (!moved.length) return { title: `None of the ${n} tasks can move to ${r.models.small} yet`, all, after };
+  return { title: `${moved.length} of ${n} tasks can move to ${r.models.small}`, all, after, saving: all ? Math.round((1 - after / all) * 100) : 0 };
+}
+
+export function html(r) {
+  const h = headline(r), S = esc(r.models.small), L = esc(r.models.large);
+  const outcomeOf = v => (!v.expected ? '' : v.kind === 'answer' ? `<p>${esc(v.expected.answer)}</p>` : v.expected.writes.length ? `<ul>${v.expected.writes.map(w => `<li><code>${esc(w.call)}</code> with <code>${esc(JSON.stringify(w.with))}</code></li>`).join('')}</ul>` : '<p>No change.</p>');
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(r.test)}: ${esc(h.title)}</title><style>
+${CSS}
+</style></head><body>
+<small>${esc(r.test)}, ${esc(r.date.slice(0, 10))}</small><h1>${esc(h.title)}</h1>
+<p>${h.saving ? `If each task ran equally often, moving ${h.after < h.all ? 'them' : 'it'} would cut the model cost by ${h.saving}%: from ${money(h.all)} to ${money(h.after)} for 1,000 rounds of all ${r.verdicts.length} tasks.` : `Model cost today for 1,000 rounds of all tasks: ${money(h.all)}.`} Each task ran ${r.runs_per_task} times on each model, on a copy of the API.</p>
+<div class="scroll"><table><thead><tr><th>Task</th><th>${S}</th><th>${L}</th><th>Verdict</th></tr></thead><tbody>
+${r.verdicts.map(v => `<tr><td>${esc(v.task)}</td><td class="n">${v.small.right ?? '?'}/${v.small.runs}<br><small>${money(v.small.cost)}</small></td><td class="n">${v.large.right ?? '?'}/${v.large.runs}<br><small>${money(v.large.cost)}</small></td><td><b style="color:${COLOR[v.verdict]}">${NAME[v.verdict]}</b></td></tr>`).join('\n')}
+</tbody></table></div><small>Right outcomes, and model cost per 1,000 requests at list prices, as Claude Code reports it. Your own caching and prompt length change the cost</small>
+${r.notes.length ? `<h3>Notes on this test</h3><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+${r.verdicts.map(v => `<section><h2>${esc(v.task)}</h2><b class="v" style="color:${COLOR[v.verdict]}">${NAME[v.verdict]}</b><p>${esc(v.reason)}</p>${v.large.errors + v.small.errors ? `<p>${v.large.errors + v.small.errors} runs ended with an error and are not counted.</p>` : ''}
+<h3>The request</h3><blockquote>${esc(v.request)}</blockquote>${v.expected ? `<h3>The right outcome</h3>${outcomeOf(v)}<small>From ${esc(v.expected_from)}${v.expected_from === 'test file' ? '' : '. Check that it is right before you move this task'}</small>` : ''}
+${v.failure ? `<h3>What ${esc(v.failure.model)} did instead</h3><ul>${v.failure.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><p>What it said at the end:</p><blockquote>${esc(v.failure.said)}</blockquote><details><summary>Its ${v.failure.calls.length} calls</summary><ul>${v.failure.calls.map(c => `<li><code>${esc(c.call)} ${esc(JSON.stringify(c.input))}</code> ${c.status}${c.cut ? ', more rows were left' : ''}</li>`).join('')}</ul></details>` : ''}</section>`).join('\n')}
+<section><h2>What this does not show</h2><p>The agent worked on a copy of the API with invented records. ${r.runs_per_task} runs show large differences, not rare failures. The wording of messages was not judged. Watch the first days after you move a task.</p></section>
+<small>${esc(r.made_with)}, https://just-api.ai</small></body></html>`;
+}
+
+// The report of `improve`: what to change in the text, and what it did.
+export function improvedHtml(r) {
+  const M = esc(r.model), add = (list, k) => [list.reduce((s, x) => s + x[k].right, 0), list.reduce((s, x) => s + x[k].runs, 0)], a = add(r.tasks, 'before'), b = add(r.tasks, 'after'), ua = add(r.unseen, 'before'), ub = add(r.unseen, 'after');
+  const table = (list, x, y) => `<div class="scroll"><table><thead><tr><th>Task</th><th>${x}</th><th>${y}</th></tr></thead><tbody>${list.map(t => `<tr><td>${esc(t.task)}</td><td class="n">${t.before.right}/${t.before.runs}</td><td class="n">${t.after.right}/${t.after.runs}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(r.test)}: what to change in the text</title><style>
+${CSS}
+</style></head><body>
+<small>${esc(r.test)}, ${esc(r.date.slice(0, 10))}</small><h1>${M} got ${b[0]} of ${b[1]} runs right with the new text, ${a[0]} of ${a[1]} before</h1>
+${r.unseen.length ? `<p>On new cases that were not used to write the text, it got ${ub[0]} of ${ub[1]} right, and ${ua[0]} of ${ua[1]} with the old text.</p>` : ''}
+<section><h2>What to change</h2>${r.changes.map(c => `<h3>${c.where === 'instructions' ? (c.add ? 'Add to the instructions' : 'In the instructions') : `New description of <code>${esc(c.where)}</code>`}</h3>${c.old ? `<p>Now:</p><blockquote>${esc(c.old)}</blockquote><p>New:</p>` : ''}<blockquote>${esc(c.add || c.new || c.description)}</blockquote>${c.because ? `<p>${esc(c.because)}</p>` : ''}`).join('')}<p>Read each sentence before you use it. ${esc(r.writer)} wrote them from the runs that went wrong, and a sentence can state a rule that your company does not have.</p></section>
+<section><h2>Your tasks</h2>${table(r.tasks, 'Before', 'After')}<small>Runs with the right outcome</small></section>
+${r.unseen.length ? `<section><h2>New cases</h2><p>${esc(r.writer)} wrote one new case of each task that had gone wrong, with other records. Check that the outcomes are right.</p>${table(r.unseen, 'Old text', 'New text')}${r.unseen.map(t => `<details><summary>${esc(t.task)}</summary><blockquote>${esc(t.request)}</blockquote><p>The right outcome:</p><p><code>${esc(JSON.stringify(t.expected))}</code></p></details>`).join('')}</section>` : ''}
+${r.notes.length ? `<section><h2>Notes</h2><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>` : ''}
+<section><h2>What this does not show</h2><p>The agent worked on a copy of the API with invented records. ${r.runs_per_task} runs per task show large differences, not rare failures.</p></section>
+<small>${esc(r.made_with)}, https://just-api.ai</small></body></html>`;
+}

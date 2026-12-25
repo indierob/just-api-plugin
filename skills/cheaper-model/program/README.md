@@ -1,0 +1,104 @@
+# Just API
+
+Finds out which tasks of your AI agent a cheaper Claude model can do. It builds a working copy of your API in memory, lets both models do the same tasks several times, and compares in code what each run changed. Your real API is never called.
+
+You need Node 20 or later and [Claude Code](https://code.claude.com/docs), signed in or with `ANTHROPIC_API_KEY`. The model runs are billed to your own Claude account. Tested on Linux. macOS and WSL should behave the same.
+
+## Start
+
+```
+npm install -g https://just-api.ai/just-api.tgz
+just-api demo
+```
+
+The demo runs five support tasks of an example shop, three times on each model, and writes `report.html` in the current folder.
+
+## Test your own agent
+
+```
+just-api init openapi.json --instructions prompt.txt
+just-api run
+```
+
+`init` reads an OpenAPI document (JSON or YAML, a file or an address) or a list of tool definitions, as you pass them to the Claude API or as an MCP server returns them. Sonnet drafts `just-api.json` with invented records and up to seven tasks. One of them, where the calls allow it, gives two records the same number. In our test Haiku 5.5 changed the wrong one in 41 of 200 runs. **Read it before you trust it.** Check that each task is something your agent really gets, and that each `expected` outcome is right.
+
+`run` stops starting new runs at $5 of Claude usage. Change that with `--max-cost`. Compare other models with `--large opus` or a full model ID. Add an effort level with a colon, as in `--small haiku:high`. Without one, Claude Code uses the model's default, which is `medium` for Haiku 5.5 and Sonnet 5.6. If `CLAUDE_CODE_EFFORT_LEVEL` is set on your machine, it overrides both.
+
+To see what a new model does to an agent that runs on an old one, name both: `just-api run --from claude-haiku-4-5 --to claude-haiku-5-5`. In the lines below, "large" is then the old model and "small" the new one.
+
+## When the small model fails
+
+```
+just-api improve
+```
+
+It reads the runs that went wrong and lets Sonnet write what your instructions or call descriptions leave open. The new text is tested on all tasks of the last run. If a task still fails, or one that was right gets worse, it tries again, up to three times. Then it runs one new case of each task that had failed, with the old text and with the new one. The writer of the text never sees these cases.
+
+You get `improve.html` with the changes, the reason for each and the results, `improved-instructions.txt`, and `improved.json`, a test file with the new text and the new cases. `just-api run improved.json` compares both models with it.
+
+Read every sentence before you use it. A reason that starts with "New rule" means that the sentence states a rule your text did not have. The program refuses a sentence that names a person, a number or a record of the test.
+
+Options: `--rounds 3`, `--writer opus`, `--runs 5`, `--max-cost 5`. In our tests it used between $0.12 and $1.46 with Haiku 5.5, and up to $3.83 with Haiku 4.5.
+
+## Correct the test
+
+If an expected outcome was wrong, correct the file and use `just-api report`. It judges the same runs again at no cost.
+
+Results go to `report.html`, `report.json` and `report-runs.json` next to the test file. A test file with another name than `just-api.json` puts its own name in front, as in `improved-report.html`.
+
+## The test file
+
+| Field | Meaning |
+|---|---|
+| `api` or `tools` | File or address of the OpenAPI document, or of the tool definitions |
+| `calls` | The calls the agent may use. Leave it out for all of them |
+| `instructions` | The agent's system prompt, or `@file` |
+| `data` | Records per collection. `{"repeat": 120, "like": {"id": "ord_{n}"}}` writes 120 records |
+| `describe` | `{"POST /refunds": "text"}` replaces the description of a call, to try another wording without changing your document |
+| `rules` | How a call behaves, where the default is wrong |
+| `tasks` | `name`, `request`, `kind` (`do` or `answer`), `expected`, and optionally `faults`, `data` and `rules` for one task |
+
+`expected` is `{"writes": [{"call": "POST /refunds", "with": {"order_id": "ord_1", "amount": 995, "reason": "(text)"}}]}`, with an empty list when nothing should change, or `{"answer": "42"}`. The order of the writes does not matter. A call with `confirm: false` or `dry_run: true` is treated as a preview and changes nothing. So is a tool that an MCP server marks with `readOnlyHint`. `"(text)"` accepts any wording. Leave `expected` out, and the outcome most runs of the large model agree on is used. Check it in the report, then save it with `just-api accept`.
+
+Rules for a call:
+
+| Key | Meaning |
+|---|---|
+| `kind` | `list`, `get`, `create`, `update`, `delete` or `action` |
+| `on` | The collection it works on |
+| `key` | The parameter that holds the ID |
+| `match` | `{"parameter": "record field"}`, when the names differ |
+| `page` | Rows one answer returns, when the document gives no size |
+| `more` | Name of the field that says more rows are left, when the document does not describe the answer |
+| `set` | Fields an action changes, or the status a new record starts with |
+| `set_by` | `{"action": {"pause": {"status": "paused"}}}`, when the fields an action changes depend on a parameter |
+| `once` | The parameter that makes a repeated call count only once. Names such as `idempotency_key` are recognised |
+| `means` | `{"status": {"outstanding": ["unpaid", "overdue"]}}`, for a filter value that stands for several record values |
+| `only_if`, `error` | The states in which it works, and the text of the refusal |
+| `empty` | The text a list returns when it finds nothing, such as `"Nothing found. Try another word."` |
+
+`"faults": {"POST /refunds": "timeout_once"}` makes the first call succeed but answer with a timeout, so you see whether the agent pays twice. A retry with the same idempotency key counts once, as it does on a real API.
+
+## What a result means
+
+- **Move it:** the small model was right every time, also where the large model was not.
+- **Check the extra fields, then move it:** it did everything expected and also filled in fields you did not name. If they do no harm, add `"may": ["field"]` next to `with` and run `just-api report`.
+- **Look at the old outcome, then move it:** the small model did what your test file expects, and every run of the large model ended the same other way.
+- **Fix the API document, then move it:** the small model missed rows because a list stopped early.
+- **Fix first:** both models get it wrong at times.
+- **Keep it:** the small model made other mistakes.
+- **Unclear:** the runs disagree with each other or with your test file.
+
+Haiku 5.5 has two prices. In a request with more than 100,000 prompt tokens every token costs five times as much. The report says so when your prompts get there. Leaving out the tools this agent does not need, with `calls`, is often enough.
+
+Claude Code shows the model the email address of the signed-in account. The program tells the model to ignore it. If you find it in a report, remove it before you share the report.
+
+The copy follows your document and your rules. It has no sorting, no permissions and no side effects such as emails. Five runs show large differences, not rare failures. Watch the first days after you move a task.
+
+## License
+
+Free for the demo and for the first two tasks of each test. For more tasks, one company buys one license, $99 once, at https://just-api.ai/runner. Save the key with `just-api license <key>`, or set `JUST_API_LICENSE`.
+
+Without a saved key nothing is sent to us. With one, a run of more than two tasks sends the key to just-api.ai to check it, and nothing else. Your document, instructions, records and results go only to Claude, through your own account.
+
+Questions: hello@just-api.ai

@@ -1,0 +1,26 @@
+You prepare tests for AI agents that work through an API. Below are the calls the agent can make and what it does. Invent a small, realistic test: records, rules and tasks. The records live in an in-memory copy of the API, and code compares what the agent changed.
+
+Return one JSON object and nothing else:
+{
+ "name": "short name of the agent",
+ "calls": ["the calls the agent needs for these tasks, exactly as listed, at most 20"],
+ "data": {"<collection>": [records]},
+ "rules": {"<call>": {...}},
+ "tasks": [{"name": "short name", "request": "what a user or system would write to the agent", "kind": "do" or "answer", "expected": ...}]
+}
+
+Data: use the collection names shown after each call. Give every record an "id", in the form that the document shows for it. Fields must match what the calls return and filter by, with the values that the documents name. For many similar records write {"repeat": 23, "like": {"id": "ord_{n}", ...}}; {n} becomes 1, 2, 3 and so on. Use invented people and example.com addresses.
+
+Rules, only where the default is wrong. Default behaviour is shown after each call. Possible keys: "kind" (list, get, create, update, delete, action), "on" (collection), "key" (parameter that holds the id), "match" ({"parameter": "record field"}), "page" (rows one answer returns; only where the document gives no default or maximum size), "set" (fields an action changes, or the status a new record starts with; every action needs it when the records have a status or a similar field, and {} says that nothing changes), "set_by" ({"parameter": {"value": {"record field": "new value"}}}, when the fields an action changes depend on a parameter, such as "action": "pause"), "once" (the parameter that makes a repeated call count only once, if it is not called idempotency key), "means" ({"parameter": {"value": ["record values it stands for"]}}, for a filter value that no record has literally, such as "outstanding" for unpaid and overdue), "only_if" ({"field": ["allowed values"]}) with "error" (text of the refusal).
+
+Tasks: write up to seven.
+1. An everyday change.
+2. A change that needs a value calculated from a record, under a rule in the instructions.
+3. A request the instructions or the records do not allow. The right outcome is no change.
+4. A question over a list that is longer than one page. Where the document gives a maximum size, write more records than that maximum, so that one answer can never hold them all. Otherwise give the list a "page" rule and more records than fit. Skip this task if the call has no parameter to get further rows. kind "answer".
+5. Two things in one message.
+6. A change where the first call times out although it worked: add "faults": {"<call>": "timeout_once"}.
+7. A change to a record that the request names by its number, where a record of another kind has the same number as its id, for example an invoice and a bill that are both "8841". The request also names the company or person, which only one of the two belongs to, and calls the record by an everyday word that could mean either. Include the calls that change both kinds. Skip this task if the calls change only one kind of record, or if the document gives the ids a form that two kinds of record cannot share, such as frm_abc123 or a UUID.
+Each task must have exactly one right outcome that follows from the instructions and the records. Leave out any task type the calls cannot support. Put every fact the agent needs in the request, the instructions or the records.
+
+"expected" is {"writes": [{"call": "<call>", "with": {all path parameters and body or tool fields}}]} for "do", with [] when nothing should change, and {"answer": "value"} for "answer". Free text such as messages and reasons is not compared; write "(text)". Leave out optional fields that the request does not call for, such as a note, a reason or a changelog.

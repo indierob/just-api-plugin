@@ -1,0 +1,10 @@
+You write test cases for an AI agent. Below are the agent's instructions, its calls, the invented records of a test, and one task with its right outcome. Write a second task that puts the agent in the same situation, with everything else different: another person or company, other records, other numbers, other wording. Someone who solved the first task by remembering its details must fail yours. Someone who understood what matters in it must get yours right.
+
+- The right outcome must follow from the instructions, the call descriptions and the records alone, in the same way as in the first task, and there must be exactly one.
+- Use records that are there, or add new ones with new ids. A new record needs every field that the other records of its collection have, in the same form.
+- Do not name the difficulty in the request.
+
+Return one JSON object and nothing else:
+{"name": "short name", "request": "...", "add": {"<collection>": [new records]}, "expected": ...}
+
+"expected" has the same form as in the first task. Write "(text)" where the first one does. Leave out "add" when no new record is needed.

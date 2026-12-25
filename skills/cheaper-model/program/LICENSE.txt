@@ -1,0 +1,12 @@
+Just API license
+
+Copyright 2026 Just API (https://just-api.ai). All rights reserved.
+
+1. Anyone may run this software for the example, for the free check, and for up to two tasks per test file.
+2. A company or person with a paid license may run it without that limit, on any number of agents and machines, for its own agents and for the agents it builds for its customers.
+3. You may read and change the code for your own use. You may not remove the task limit without a license, resell the software, or publish it or a changed copy of it.
+4. Reports and test files you make with it are yours.
+5. The software is provided as it is. It shows how models behaved in a test, and does not promise how they will behave in your product. To the extent the law allows, our total liability is limited to the price you paid.
+6. lib/js-yaml.mjs is js-yaml by its authors, under the MIT license in LICENSE-js-yaml.txt. This license does not change it.
+
+The terms at https://just-api.ai/terms also apply to a purchase.
