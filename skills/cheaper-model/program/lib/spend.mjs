@@ -4,36 +4,9 @@ import { createReadStream, existsSync, readFileSync, readdirSync } from 'node:fs
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { modelName, price, rate, title, tokens } from './cost.js';
 
-// Anthropic's list prices of 26 December 2026, per million tokens: input, output, and what a cache read costs as a share of the input price.
-// A cache write costs 1.25 times the input price, or twice as much if it is kept for an hour.
-const PRICES = {
-  'fable-5-2': [8, 40, .025], 'fable-5-1': [10, 50, .025], 'fable-5': [10, 50, .1], 'mythos-5-2': [8, 40, .025], 'mythos-5-1': [10, 50, .025], 'mythos-5': [10, 50, .1],
-  'opus-5-6': [4, 20, .05], 'opus-5-5': [4, 20, .05], 'opus-5': [5, 25, .1], 'opus-4-8': [5, 25, .1], 'opus-4-7': [5, 25, .1], 'opus-4-6': [5, 25, .1], 'opus-4-5': [5, 25, .1], 'opus-4-1': [15, 75, .1], 'opus-4': [15, 75, .1],
-  'sonnet-5-6': [2, 10, .05], 'sonnet-5-5': [2, 10, .05], 'sonnet-5': [2, 10, .1], 'sonnet-4-6': [3, 15, .1], 'sonnet-4-5': [3, 15, .1], 'sonnet-4': [3, 15, .1],
-  'haiku-5-5': [.1, .5, .1], 'haiku-4-5': [1, 5, .1],
-};
 const LONG = 200000; // Tool results had 2.3 characters per token in our own transcripts (median of 273).
-export const modelName = id => { const m = /(fable|mythos|opus|sonnet|haiku)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(id || ''); return m ? m[1] + '-' + m[2] + (m[3] ? '-' + m[3] : '') : null; };
-const title = m => m.replace(/^\w/, c => c.toUpperCase()).replace(/-(\d+)(?:-(\d+))?$/, (x, a, b) => ' ' + a + (b ? '.' + b : ''));
-
-// The tokens of one request, as Claude Code writes them down.
-export function tokens(u) {
-  const c = u.cache_creation, written = u.cache_creation_input_tokens || 0, hour = c?.ephemeral_1h_input_tokens || 0;
-  const t = { fresh: u.input_tokens || 0, short: c ? Math.max(0, written - hour) : written, hour, read: u.cache_read_input_tokens || 0, out: u.output_tokens || 0, searches: u.server_tool_use?.web_search_requests || 0, fast: u.speed === 'fast', us: u.inference_geo === 'us' };
-  return { ...t, prompt: t.fresh + t.short + t.hour + t.read };
-}
-// Dollars for one request, or null if we do not know the price. `rate` has the price of a single token of each kind.
-export function rate(model, t) {
-  const p = PRICES[model]; if (!p) return null;
-  const k = (model === 'haiku-5-5' && t.prompt > 1e5 ? 5 : 1) * (t.fast && !/haiku|sonnet/.test(model) ? 2 : 1) * (t.us ? 1.1 : 1) / 1e6;
-  return { fresh: p[0] * k, short: p[0] * 1.25 * k, hour: p[0] * 2 * k, read: p[0] * p[2] * k, out: p[1] * k };
-}
-export function price(model, t) {
-  const r = rate(model, t);
-  return r && t.fresh * r.fresh + t.short * r.short + t.hour * r.hour + t.read * r.read + t.out * r.out + t.searches * .01;
-}
-
 const files = dir => existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.jsonl') ? [join(dir, e.name)] : []) : [];
 const size = c => typeof c === 'string' ? c.length : Array.isArray(c) ? c.reduce((n, x) => n + (typeof x?.text === 'string' ? x.text.length : 0), 0) : 0;
 const kindOf = path => {
