@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { answerKey, compare, createCopy, freeFields, onceKey, operations, outcome, pageable } from './lib/api.mjs';
 import { check, resolve } from './lib/check.js';
 import { load as yaml } from './lib/js-yaml.mjs';
+import { commits } from './lib/commits.mjs';
 import { improve } from './lib/improve.mjs';
 import { html } from './lib/report.mjs';
 
@@ -28,13 +29,17 @@ const HELP = `Just API ${VERSION}
   just-api improve [test.json]      after a run: find the sentence that the small model was missing in your
                                     instructions or call descriptions, and test it, also on cases it has not seen
        --rounds 3  --writer sonnet  --runs 5  --max-cost 5
+  just-api commits                  in a git repository: let both models make your last 10 commits again, and
+                                    judge them with your own tests. Your files and your history stay as they are
+       --test "npm test"  --count 10  --runs 1  --large sonnet  --small haiku  --max-cost 5
+       --list shows which commits can be judged and calls no model
   just-api report [test.json]       judge the last runs again after you corrected the test file. Costs nothing
   just-api accept [test.json]       save the outcomes of the last run as the right ones
   just-api check <document>         free check: lists that hide missing rows. Calls no model
   just-api license <key>            save your license key on this machine
 
 The test file defaults to just-api.json. You need Node 20 or later and Claude Code, signed in or with ANTHROPIC_API_KEY.
-Without a license, a run covers the first 2 tasks of your test. Licenses: https://just-api.ai/runner`;
+Without a license, a run covers the first 2 tasks of your test, or 2 commits. Licenses: https://just-api.ai/runner`;
 const FREE = 2, KEY_FILE = join(homedir(), '.just-api-license'), KEY = /^txn_[a-z0-9]{26}$/;
 
 const fail = m => { console.error(m); process.exit(1); };
@@ -310,7 +315,7 @@ function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
   const longest = Math.max(0, ...results.filter(r => r.served.some(s => s.includes('haiku-5-5'))).map(r => r.tokens || 0));
   if (longest > 1e5) notes.push(`The prompts of Haiku 5.5 reached ${longest.toLocaleString('en-US')} tokens. Above 100,000 tokens each token costs five times as much. Leave out tools this agent does not need, with "calls" in the test file, and run the test again.`);
   if (stopped) notes.push(`Stopped at $${spent.toFixed(2)}, before all runs were done. Raise --max-cost to finish.`);
-  if (left) notes.push(`${left} more tasks of the test file were not run, because this copy has no license.`);
+  if (left) notes.push(`${left} more ${left === 1 ? 'task' : 'tasks'} of the test file ${left === 1 ? 'was' : 'were'} not run. The free version runs the first ${FREE}. A license covers all tasks and agents of your company, $99 once: https://just-api.ai/runner`);
   const report = { made_with: `Just API ${VERSION}`, date: new Date().toISOString(), test: test.name || 'My agent', models, runs_per_task: runs, spent_usd: Math.round(spent * 10000) / 10000, verdicts, notes };
   const out = f => join(test.out || test.base, named(test.path, f));
   writeFileSync(out('report.json'), JSON.stringify(report, null, 1));
@@ -438,6 +443,7 @@ else if (command === 'run') await cmdRun(file);
 else if (command === 'demo') await cmdRun(join(HERE, 'example', 'just-api.json'), { runs: 3, demo: true });
 else if (command === 'license' || command === 'licence') await cmdLicense(plain[0]);
 else if (command === 'improve') await improve(file, { VERSION, choose, claude, describe, expand, extras, fail, flag, judge, loadTest, named, proof, why, work });
+else if (command === 'commits') await commits({ VERSION, FREE, choose, fail, flag, licensed });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);
 else if (command === 'check' && plain[0]) await cmdCheck(plain[0]);

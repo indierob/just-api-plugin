@@ -22,7 +22,7 @@ just-api run
 
 `init` reads an OpenAPI document (JSON or YAML, a file or an address) or a list of tool definitions, as you pass them to the Claude API or as an MCP server returns them. Sonnet drafts `just-api.json` with invented records and up to seven tasks. One of them, where the calls allow it, gives two records the same number. In our test Haiku 5.5 changed the wrong one in 41 of 200 runs. **Read it before you trust it.** Check that each task is something your agent really gets, and that each `expected` outcome is right.
 
-`run` stops starting new runs at $5 of Claude usage. Change that with `--max-cost`. Compare other models with `--large opus` or a full model ID. Add an effort level with a colon, as in `--small haiku:high`. Without one, Claude Code uses the model's default, which is `medium` for Haiku 5.5 and Sonnet 5.6. If `CLAUDE_CODE_EFFORT_LEVEL` is set on your machine, it overrides both.
+`run` stops starting new runs at $5 of Claude usage. Change that with `--max-cost`. Compare other models with `--large opus` or a full model ID. Add an effort level with a colon, as in `--small haiku:high`. Without one, Claude Code uses the model's default, which is `medium` for Haiku 5.5 and Sonnet 5.6. If `CLAUDE_CODE_EFFORT_LEVEL` is set on your machine, it overrides both. On Amazon Bedrock, Google Cloud, Microsoft Foundry and Claude Platform on AWS, `haiku` still means Haiku 4.5 (Claude Code documentation, 25 December 2026). Name the model in full there.
 
 To see what a new model does to an agent that runs on an old one, name both: `just-api run --from claude-haiku-4-5 --to claude-haiku-5-5`. In the lines below, "large" is then the old model and "small" the new one.
 
@@ -39,6 +39,28 @@ You get `improve.html` with the changes, the reason for each and the results, `i
 Read every sentence before you use it. A reason that starts with "New rule" means that the sentence states a rule your text did not have. The program refuses a sentence that names a person, a number or a record of the test.
 
 Options: `--rounds 3`, `--writer opus`, `--runs 5`, `--max-cost 5`. In our tests it used between $0.12 and $1.46 with Haiku 5.5, and up to $3.83 with Haiku 4.5.
+
+## Test the models on your own commits
+
+This is for the code you write with Claude Code, not for an agent with tools. Run it in a git repository:
+
+```
+just-api commits --list
+just-api commits
+```
+
+It looks for commits that changed code and its tests, at most 200 lines of code each, newest first. A commit counts only when your tests fail without its code and pass with it. Then each model gets the project as it was before the commit, with the commit message and the new tests, and makes the change again. Your own tests decide. `--list` stops before any model is called.
+
+You get `just-api-commits.html` with the result, cost and time for each commit, what the small model wrote next to your own change, and what the ten would cost with the small model first and the large one only where the tests still fail.
+
+- `--test "<command>"` names your test command. Without it, the program uses the test script in `package.json`, or pytest, `go test ./...` or `cargo test`. `{files}` stands for the test files of the commit: `--test "npx vitest run {files}"`.
+- `--large opus` compares with Opus. `--runs 3` repeats each commit. `--max-lines 400` allows larger commits. `--look-back 2000` searches further back than 500 commits. `--from <commit>` starts at an older one. `--timeout 600` gives your tests ten minutes.
+
+The work happens in temporary copies without your history, so the answer is not in `git log`. Installed packages (`node_modules`, `.venv`) are linked, not copied. Your files, branches and history stay as they are. Changes a model makes to tests or settings are undone before the tests run. A `CLAUDE.md` in the project is used, other Claude settings are not.
+
+The models run commands in Claude Code's sandbox, which lets them write only in their copy. On Linux it needs `bubblewrap` and `socat`. Without a sandbox, the program allows only your test command and a few commands that read.
+
+At the end the program itself runs your tests on what the model wrote. This happens outside the sandbox, as when you run them yourself, so do not start it in a project whose tests change a real database. If your tests always use the same port or file, add `--parallel 1`.
 
 ## Correct the test
 
@@ -97,8 +119,8 @@ The copy follows your document and your rules. It has no sorting, no permissions
 
 ## License
 
-Free for the demo and for the first two tasks of each test. For more tasks, one company buys one license, $99 once, at https://just-api.ai/runner. Save the key with `just-api license <key>`, or set `JUST_API_LICENSE`.
+Free for the demo, for the first two tasks of each test and for two commits per run. For more, one company buys one license, $99 once, at https://just-api.ai/runner. Save the key with `just-api license <key>`, or set `JUST_API_LICENSE`.
 
-Without a saved key nothing is sent to us. With one, a run of more than two tasks sends the key to just-api.ai to check it, and nothing else. Your document, instructions, records and results go only to Claude, through your own account.
+Without a saved key nothing is sent to us. With one, a run of more than two tasks or commits sends the key to just-api.ai to check it, and nothing else. Your document, instructions, records and results go only to Claude, through your own account.
 
 Questions: hello@just-api.ai

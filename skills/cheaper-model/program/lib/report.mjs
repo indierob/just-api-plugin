@@ -33,7 +33,7 @@ ${r.verdicts.map(v => `<section><h2>${esc(v.task)}</h2><b class="v" style="color
 <h3>The request</h3><blockquote>${esc(v.request)}</blockquote>${v.expected ? `<h3>The right outcome</h3>${outcomeOf(v)}<small>From ${esc(v.expected_from)}${v.expected_from === 'test file' ? '' : '. Check that it is right before you move this task'}</small>` : ''}
 ${v.failure ? `<h3>What ${esc(v.failure.model)} did instead</h3><ul>${v.failure.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><p>What it said at the end:</p><blockquote>${esc(v.failure.said)}</blockquote><details><summary>Its ${v.failure.calls.length} calls</summary><ul>${v.failure.calls.map(c => `<li><code>${esc(c.call)} ${esc(JSON.stringify(c.input))}</code> ${c.status}${c.cut ? ', more rows were left' : ''}</li>`).join('')}</ul></details>` : ''}</section>`).join('\n')}
 <section><h2>What this does not show</h2><p>The agent worked on a copy of the API with invented records. ${r.runs_per_task} runs show large differences, not rare failures. The wording of messages was not judged. Watch the first days after you move a task.</p></section>
-<small>${esc(r.made_with)}, https://just-api.ai</small></body></html>`;
+<small>${esc(r.made_with)}, <a href="https://just-api.ai/runner">just-api.ai</a></small></body></html>`;
 }
 
 // The report of `improve`: what to change in the text, and what it did.
@@ -50,5 +50,30 @@ ${r.unseen.length ? `<p>On new cases that were not used to write the text, it go
 ${r.unseen.length ? `<section><h2>New cases</h2><p>${esc(r.writer)} wrote one new case of each task that had gone wrong, with other records. Check that the outcomes are right.</p>${table(r.unseen, 'Old text', 'New text')}${r.unseen.map(t => `<details><summary>${esc(t.task)}</summary><blockquote>${esc(t.request)}</blockquote><p>The right outcome:</p><p><code>${esc(JSON.stringify(t.expected))}</code></p></details>`).join('')}</section>` : ''}
 ${r.notes.length ? `<section><h2>Notes</h2><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>` : ''}
 <section><h2>What this does not show</h2><p>The agent worked on a copy of the API with invented records. ${r.runs_per_task} runs per task show large differences, not rare failures.</p></section>
-<small>${esc(r.made_with)}, https://just-api.ai</small></body></html>`;
+<small>${esc(r.made_with)}, <a href="https://just-api.ai/runner">just-api.ai</a></small></body></html>`;
+}
+
+// The report of `commits`: which of your own past changes the small model can make.
+export function commitsHtml(r) {
+  const S = esc(r.names.small), L = esc(r.names.large), usd = x => (x == null ? 'n/a' : '$' + x.toFixed(3));
+  const cell = s => `<td class="n">${s.runs ? `${s.right}/${s.runs}` : 'error'}<br><small>${usd(s.cost)}${s.seconds ? `, ${s.seconds} s` : ''}</small></td>`;
+  const colour = c => (!c.small.runs ? COLOR.unclear : c.small.right === c.small.runs ? COLOR.move : c.small.right ? COLOR['fix first'] : COLOR.keep);
+  const word = c => (!c.small.runs ? 'No result' : c.small.right === c.small.runs ? `${S} can do it` : c.small.right ? `${S} did it in some runs` : c.large.right ? `Needs ${L}` : 'Neither model did it');
+  const pre = d => `<pre>${esc(d) || '(nothing)'}</pre>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(r.project)}: ${esc(r.headline)}</title><style>
+${CSS}
+pre{font:13px/1.5 ui-monospace,monospace;background:#f5f3ee;padding:12px 14px;overflow:auto;max-height:480px;white-space:pre;overflow-wrap:normal}</style></head><body>
+<small>${esc(r.project)}, ${esc(r.date.slice(0, 10))}</small><h1>${esc(r.headline)}</h1><p>${esc(r.advice)}</p>
+<p>Both models got your project as it was before each commit, with the commit message and the tests of that commit. A run counts when <code>${esc(r.command)}</code> ends without an error afterwards, with your tests.</p>
+<div class="scroll"><table><thead><tr><th>Commit</th><th>${S}</th><th>${L}</th><th></th></tr></thead><tbody>
+${r.commits.map(c => `<tr><td>${esc(c.subject)}<br><small>${esc(c.sha.slice(0, 8))}, ${c.lines} lines in ${c.source.length} ${c.source.length === 1 ? 'file' : 'files'}</small></td>${cell(c.small)}${cell(c.large)}<td><b style="color:${colour(c)}">${word(c)}</b></td></tr>`).join('\n')}
+</tbody></table></div><small>Runs in which all tests passed, and the mean cost and time of a run, as Claude Code reports it</small>
+${r.stopped ? '<p>The test stopped at the cost limit, before all runs were done.</p>' : ''}
+${r.commits.map(c => `<section><h2>${esc(c.subject)}</h2><b class="v" style="color:${colour(c)}">${word(c)}</b>${c.body ? `<blockquote>${esc(c.body)}</blockquote>` : ''}
+${c.sample?.tests ? `<h3>The tests after a run of ${S}</h3>${pre(c.sample.tests)}` : ''}${c.sample?.error ? `<p>${esc(c.sample.error)}</p>` : ''}${c.sample?.restored?.length ? `<p>${S} also changed ${c.sample.restored.map(f => `<code>${esc(f)}</code>`).join(', ')}. Your versions were put back before the tests ran.</p>` : ''}
+${c.sample?.diff !== undefined ? `<details><summary>What ${S} wrote</summary>${pre(c.sample.diff)}</details>` : ''}<details><summary>What your commit did</summary>${pre(c.yours)}</details></section>`).join('\n')}
+<section><h2>What this does not show</h2><p>Passing tests do not make good code. Read what ${S} wrote next to your own commit. The tests were there before the change, which makes a task clearer than most requests. ${r.runs_per_commit === 1 ? 'One run for each commit shows a tendency. Use <code>--runs 3</code> to see how steady it is.' : `${r.runs_per_commit} runs show large differences, not rare failures.`}</p>
+${r.skipped.length ? `<details><summary>${r.skipped.length} ${r.skipped.length === 1 ? 'commit was' : 'commits were'} left out</summary><ul>${r.skipped.map(s => `<li>${esc(s.sha.slice(0, 8))} ${esc(s.subject)}: ${esc(s.why)}</li>`).join('')}</ul></details>` : ''}</section>
+${r.more > 0 ? `<section><h2>${r.more} more ${r.more === 1 ? 'commit' : 'commits'} to test</h2><p>That many of your last commits also changed code and tests together. The free version tests 2 per run. <a href="https://just-api.ai/runner">A license</a> covers all of them, for every repository of your company, and costs $99 once.</p></section>` : ''}
+<small>${esc(r.made_with)}, <a href="https://just-api.ai/own-commits">just-api.ai</a></small></body></html>`;
 }

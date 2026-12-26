@@ -1,7 +1,7 @@
 {
   "name": "just-api",
-  "version": "1.6.3",
-  "description": "Finds out which tasks of your AI agent a cheaper Claude model can do, on a copy of your API",
+  "version": "1.7.0",
+  "description": "Finds out which tasks of your AI agent a cheaper Claude model can do, on a copy of your API, and which of your past commits it could have made",
   "type": "module",
   "bin": { "just-api": "just-api.mjs" },
   "files": ["just-api.mjs", "lib", "example/just-api.json", "example/openapi.json", "example/instructions.txt", "LICENSE.txt", "LICENSE-js-yaml.txt"],
