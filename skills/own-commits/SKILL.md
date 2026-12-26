@@ -1,6 +1,6 @@
 ---
 name: own-commits
-description: Finds out which coding work in this repository a cheaper Claude model can do. Lets Haiku and a larger model make past commits of the repository again in separate copies, and judges both with the repository's own tests. Use when someone asks whether they can code with Haiku here, which model to use for this project in Claude Code, or whether a sub-agent that writes code can run on Haiku.
+description: Finds out which coding work in this repository a cheaper Claude model can do. Lets Haiku and a larger model make past commits of the repository again in separate copies, and judges both with the repository's own tests. Use when someone asks whether they can code with Haiku here, which model to use for this project in Claude Code, or whether a subagent that writes code can run on Haiku.
 license: MIT for this skill. The program is free for two commits per run. More need a license, $99 once per company, see https://just-api.ai/runner
 compatibility: Needs git, Node 20 or later and Claude Code, signed in or with ANTHROPIC_API_KEY. On Linux, install bubblewrap and socat first.
 ---
@@ -39,6 +39,6 @@ Passing tests do not make good code. Read a few of the small model's diffs next 
 
 ## 4. Use it
 
-Only when the user asks. A sub-agent runs on Haiku with `model: haiku` in its file in `.claude/agents`. The results are strongest for work that tests can check, so let the main conversation run the tests after the sub-agent and take over where they fail.
+Only when the user asks. A subagent runs on Haiku with `model: haiku` in its file in `.claude/agents`. The results are strongest for work that tests can check, so let the main conversation run the tests after the subagent and take over where they fail.
 
 The program writes `just-api-commits.json` and `just-api-commits.html` into the current folder. Offer to delete them when they are no longer needed.

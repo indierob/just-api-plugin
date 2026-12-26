@@ -34,7 +34,7 @@ An example from start to end: https://just-api.ai/claude-code
 
 For the last question, both models make past commits of your repository again in separate copies, and your own tests decide: https://just-api.ai/own-commits
 
-The folder `haiku-agents` is a second plugin: seven sub-agents for Claude Code that run on Haiku 5.5, with the results of our test: https://just-api.ai/claude-code-subagents-haiku-5-5
+The folder `haiku-agents` is a second plugin: seven subagents for Claude Code that run on Haiku 5.5, with the results of our test: https://just-api.ai/claude-code-subagents-haiku-5-5
 
 ## What we measured with it
 
