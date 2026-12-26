@@ -15,6 +15,7 @@ import { bugs } from './lib/bugs.mjs';
 import { commits } from './lib/commits.mjs';
 import { improve } from './lib/improve.mjs';
 import { html } from './lib/report.mjs';
+import { spend } from './lib/spend.mjs';
 
 const SELF = fileURLToPath(import.meta.url), HERE = dirname(SELF), VERSION = JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8')).version;
 const HELP = `Just API ${VERSION}
@@ -39,6 +40,9 @@ const HELP = `Just API ${VERSION}
                                     The models only read. None of your code runs
        --count 10  --runs 1  --large sonnet  --small haiku  --judge sonnet  --max-cost 5
        --request <file> tries your own review instructions. --list calls no model
+  just-api spend                    what your main conversation and your subagents in Claude Code cost, and what the
+                                    subagents would cost on Haiku 5.5. Reads the transcripts on this machine, calls
+                                    no model and sends nothing. --days 30  --folder ~/.claude  --json
   just-api report [test.json]       judge the last runs again after you corrected the test file. Costs nothing
   just-api accept [test.json]       save the outcomes of the last run as the right ones
   just-api check <document>         free check: lists that hide missing rows. Calls no model
@@ -467,6 +471,7 @@ else if (command === 'trial') await cmdTrial();
 else if (command === 'improve') await improve(file, { VERSION, choose, claude, describe, expand, extras, fail, flag, judge, loadTest, named, proof, why, work });
 else if (command === 'commits') await commits({ VERSION, FREE, choose, fail, flag, licensed, needs });
 else if (command === 'bugs') await bugs({ VERSION, FREE, choose, claude, fail, flag, licensed, needs });
+else if (command === 'spend') await spend({ fail, flag });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);
 else if (command === 'check' && plain[0]) await cmdCheck(plain[0]);

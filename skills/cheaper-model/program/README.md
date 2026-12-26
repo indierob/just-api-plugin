@@ -83,6 +83,16 @@ The models can only read files, and only in their copy. None of your code runs. 
 
 A model decides which bugs count and which remarks name them, so read the remarks before you rely on a number. In 351 cases where we had read the remarks ourselves, the second step agreed with us 346 times.
 
+## See what Claude Code cost you
+
+```
+just-api spend
+```
+
+It adds up the transcripts that Claude Code keeps on this machine: the main conversation, each kind of subagent, and what the subagents' tokens would cost on Haiku 5.5. It also says what made the main conversation expensive. It uses list prices, calls no model and sends nothing. Free without a limit.
+
+`--days 7` looks at the last week, `--folder <path>` at another configuration folder, and `--json` prints the numbers as data. Requests that Claude Code does not write into its transcripts are missing. In a long session of ours they were 6%.
+
 ## Correct the test
 
 If an expected outcome was wrong, correct the file and use `just-api report`. It judges the same runs again at no cost.

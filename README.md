@@ -30,6 +30,8 @@ Other ways to ask:
 
 > Would a review by Claude have caught our last bugs, and with which model?
 
+> What did my Claude Code subagents cost this month?
+
 For an agent, Claude reads its prompt and tools from your code, drafts a test, shows you the tasks with their right outcomes, and asks before it starts a run. The program in this plugin then runs every task on both models against a simulated copy of your tools. Your real tools and APIs are never called.
 
 An example from start to end: https://just-api.ai/claude-code
@@ -37,6 +39,8 @@ An example from start to end: https://just-api.ai/claude-code
 For your commits, both models make past changes of your repository again in separate copies, and your own tests decide: https://just-api.ai/own-commits
 
 For your bugs, the program goes back from each fix to the commit that brought the bug in, and lets both models review it: https://just-api.ai/own-bugs
+
+For your Claude Code costs, the program adds up the transcripts on your machine. It calls no model and sends nothing: https://just-api.ai/claude-code-subagent-costs
 
 The folder `haiku-agents` is a second plugin: seven subagents for Claude Code that run on Haiku 5.5, with the results of our test: https://just-api.ai/claude-code-subagents-haiku-5-5
 
