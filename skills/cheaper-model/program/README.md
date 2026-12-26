@@ -26,6 +26,8 @@ just-api run
 
 To see what a new model does to an agent that runs on an old one, name both: `just-api run --from claude-haiku-4-5 --to claude-haiku-5-5`. In the lines below, "large" is then the old model and "small" the new one.
 
+Every run counts as a new conversation: the program ends each request with a different pattern of blank characters, so no run finds an earlier one in the prompt cache. Your instructions and tools are still cached, as in real use. Reports from before version 1.11.0 show lower costs, because repeats shared that cache.
+
 ## When the small model fails
 
 ```

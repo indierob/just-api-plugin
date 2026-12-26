@@ -149,18 +149,27 @@ async function loadTest(file) {
   const instructions = String(t.instructions || '').startsWith('@') ? readFileSync(join(base, t.instructions.slice(1)), 'utf8') : t.instructions || '';
   for (const [call, text] of Object.entries(t.describe || {})) if (!describe(source, call, text)) fail(`"${call}" is in "describe" but not in the ${t.api ? 'document' : 'tool list'}.`);
   operations(source, t.rules);
-  return { ...t, path, base, source, instructions, data: expand(t.data) };
+  // Found before the first run is paid for: a task without a kind gets it from its outcome, and the two must fit together.
+  const tasks = t.tasks.map(x => ({ ...x, kind: x.kind || (x.expected && 'answer' in x.expected ? 'answer' : 'do') }));
+  for (const x of tasks) if (x.expected && (x.kind === 'answer' ? !('answer' in x.expected) : !Array.isArray(x.expected.writes))) fail(`Task "${x.name}": a task of kind "${x.kind}" needs ${x.kind === 'answer' ? '"expected": { "answer": "…" }' : '"expected": { "writes": [ … ] }, or [] if nothing may change'}.`);
+  return { ...t, tasks, path, base, source, instructions, data: expand(t.data) };
 }
 
 // ---------- one run of one task ----------
 
 const HTTP_TOOL = { name: 'http_request', description: 'Call the API. Returns the status and the body.', inputSchema: { type: 'object', required: ['method', 'path'], properties: { method: { type: 'string' }, path: { type: 'string', description: 'Path with query string, for example /things?x=1' }, body: { type: 'object', description: 'JSON body' } } } };
 
+// All tokens of one run, for whoever wants to know where the cost comes from.
+const used = ({ usage: u, num_turns: turns }) => u && { turns, input: u.input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, output: u.output_tokens || 0 };
 // Mean length of the prompts in one run, in tokens.
 function promptSize({ usage: u, num_turns: turns }) {
   const all = (u?.input_tokens || 0) + (u?.cache_creation_input_tokens || 0) + (u?.cache_read_input_tokens || 0);
   return all && turns ? Math.round(all / turns) : null;
 }
+
+// Every run is a new conversation, as with a real customer. Without this, the second run of a request finds the first one in the prompt cache and looks cheaper than it is.
+// Spaces and line breaks at the end make the text different and say nothing. The last character, a space without width, keeps Claude Code from cutting them off.
+const fresh = () => '\n' + Array.from({ length: 14 }, () => (Math.random() < 0.5 ? ' ' : '\n')).join('') + '\u200B';
 
 async function runTask({ test, task, model }) {
   const copy = createCopy({ source: test.source, data: { ...test.data, ...expand(task.data) }, rules: { ...test.rules, ...task.rules }, faults: task.faults });
@@ -179,12 +188,12 @@ async function runTask({ test, task, model }) {
   const started = Date.now();
   let res;
   for (let attempt = 0; attempt < 2; attempt++) {
-    res = await claude(['-p', ...choose(model), '--system-prompt', system, '--mcp-config', mcp, '--strict-mcp-config', '--tools', '', '--allowedTools', 'mcp__api'], { input: task.request });
+    res = await claude(['-p', ...choose(model), '--system-prompt', system, '--mcp-config', mcp, '--strict-mcp-config', '--tools', '', '--allowedTools', 'mcp__api'], { input: task.request + fresh() });
     if (!res.is_error || copy.calls.length) break;
   }
   server.close();
   const text = String(res.result ?? ''), answer = [...text.matchAll(/ANSWER:\s*(.+)/g)].at(-1)?.[1]?.trim() ?? null;
-  return { task: task.name, model, error: res.is_error ? text.slice(0, 300) || 'unknown error' : null, writes: copy.writes, answer, text, calls: copy.calls, notes: [...copy.notes], cost: res.total_cost_usd ?? null, tokens: promptSize(res), served: Object.keys(res.modelUsage || {}), seconds: Math.round((Date.now() - started) / 100) / 10 };
+  return { task: task.name, model, error: res.is_error ? text.slice(0, 300) || 'unknown error' : null, writes: copy.writes, answer, text, calls: copy.calls, notes: [...copy.notes], cost: res.total_cost_usd ?? null, tokens: promptSize(res), usage: used(res), served: Object.keys(res.modelUsage || {}), seconds: Math.round((Date.now() - started) / 100) / 10 };
 }
 
 // Claude Code starts this file again as a small tool server that passes each call to the copy.
@@ -333,6 +342,9 @@ async function cmdRun(file, over = {}) {
 }
 
 function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
+  // The runs are paid for, so they are saved before anything else.
+  const out = f => join(test.out || test.base, named(test.path, f));
+  writeFileSync(out('report-runs.json'), JSON.stringify(results));
   const verdicts = judge(test, results, models), notes = [...new Set(results.flatMap(r => r.notes))];
   const odd = [...new Set(results.filter(r => !r.error).flatMap(r => r.served.filter(s => !s.includes(r.model.replace(/^claude-/, '').split(/[-:]/)[0]))))];
   if (odd.length) notes.push(`Some runs also used ${odd.join(', ')}. Compare costs with care.`);
@@ -342,9 +354,7 @@ function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
   if (stopped) notes.push(`Stopped at $${spent.toFixed(2)}, before all runs were done. Raise --max-cost to finish.`);
   if (left) notes.push(`${left} more ${left === 1 ? 'task' : 'tasks'} of the test file ${left === 1 ? 'was' : 'were'} not run. The free version runs the first ${FREE}. A license covers all tasks and agents of your company, $99 once: https://just-api.ai/runner. The command just-api trial takes the limit away for 14 days, free.`);
   const report = { made_with: `Just API ${VERSION}`, date: new Date().toISOString(), test: test.name || 'My agent', models, runs_per_task: runs, spent_usd: Math.round(spent * 10000) / 10000, verdicts, notes };
-  const out = f => join(test.out || test.base, named(test.path, f));
   writeFileSync(out('report.json'), JSON.stringify(report, null, 1));
-  writeFileSync(out('report-runs.json'), JSON.stringify(results));
   writeFileSync(out('report.html'), html(report));
   const money = c => (c == null ? 'n/a' : '$' + (c * 1000).toFixed(2));
   console.log('');
