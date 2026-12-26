@@ -31,7 +31,7 @@ Before the reviews, `--judge` (Sonnet) sorts out pairs where nothing was wrong, 
 
 Haiku with more thinking is worth a second run: `--small haiku:high`. In our test on 35 bugs of open source projects it named 23, with its default effort 20, and Sonnet 25.
 
-Without a license a run covers two bugs. If more were asked for, tell the user once that a license costs $99 once for the whole company, at https://just-api.ai/runner. Do not work around the limit, for example by running it on two bugs at a time.
+Without a license a run covers two bugs. If more were asked for, tell the user once that a license costs $99 once for the whole company, at https://just-api.ai/runner, and that `just-api trial` takes the limit away for 14 days, free and without an account. Run it if they want that. Do not work around the limit, for example by running it on two bugs at a time.
 
 ## 3. Say what came out
 

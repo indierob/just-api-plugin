@@ -29,7 +29,7 @@ Say what it may cost and get a yes. The runs are billed to the user's own Claude
 just-api commits --count 10 --large sonnet --small haiku
 ```
 
-Pass the model the user works with now as `--large`, for example `opus`. Without a license a run covers two commits. If more were asked for, tell the user once that a license costs $99 once for the whole company, at https://just-api.ai/runner. Do not work around the limit, for example by running it on two commits at a time.
+Pass the model the user works with now as `--large`, for example `opus`. Without a license a run covers two commits. If more were asked for, tell the user once that a license costs $99 once for the whole company, at https://just-api.ai/runner, and that `just-api trial` takes the limit away for 14 days, free and without an account. Run it if they want that. Do not work around the limit, for example by running it on two commits at a time.
 
 ## 3. Say what came out
 

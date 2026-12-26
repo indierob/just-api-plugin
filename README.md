@@ -62,7 +62,7 @@ You can [check your own prompt for these gaps](https://just-api.ai/haiku-5-5-pro
 
 Claude Code, signed in or with an API key, and Node 20 or later.
 
-The model runs are billed to your own Claude account. The first two tasks of each test, and two commits or two bugs per run, are free. More need a license, $99 once for your company: https://just-api.ai/runner
+The model runs are billed to your own Claude account. The first two tasks of each test, and two commits or two bugs per run, are free. More need a license, $99 once for your company: https://just-api.ai/runner. The program's `trial` command takes the limit away for 14 days, free and without an account.
 
 ## What it runs and what it sends
 
@@ -73,7 +73,7 @@ The model runs are billed to your own Claude account. The first two tasks of eac
 - For past bugs, it starts `claude` in such copies too. There the models can only read, and none of your code runs. It writes `just-api-bugs.json` and `just-api-bugs.html` in your project.
 - If you give it the address of an API document instead of a file, it downloads that document.
 - Your prompt, tools and results go only to Claude, through your own account.
-- A license key is saved in `~/.just-api-license`, or read from `JUST_API_LICENSE`. With a key, a run of more than two tasks, commits or bugs sends the key to https://just-api.ai/api/license to check it, and nothing else. Without a key, nothing is sent to us.
+- A license key is saved in `~/.just-api-license`, or read from `JUST_API_LICENSE`. With a key, a run of more than two tasks, commits or bugs sends the key to https://just-api.ai/api/license to check it, and nothing else. Without a key, nothing is sent to us. The `trial` command asks the same address for a free key and sends nothing about your project.
 
 Privacy: https://just-api.ai/privacy
 

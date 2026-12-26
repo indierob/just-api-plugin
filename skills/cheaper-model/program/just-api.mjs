@@ -43,9 +43,12 @@ const HELP = `Just API ${VERSION}
   just-api accept [test.json]       save the outcomes of the last run as the right ones
   just-api check <document>         free check: lists that hide missing rows. Calls no model
   just-api license <key>            save your license key on this machine
+  just-api trial                    everything without limits for 14 days, free, without an account
 
 The test file defaults to just-api.json. You need Node 20 or later and Claude Code, signed in or with ANTHROPIC_API_KEY.
 Without a license, a run covers the first 2 tasks of your test, 2 commits or 2 bugs. Licenses: https://just-api.ai/runner`;
+// What to say when a run stops at the free limit. A machine whose free key has ended is not offered another.
+const needs = l => 'need a license, $99 once: https://just-api.ai/runner' + (l.why ? '' : '\nOr take the limit away for 14 days, free and without an account: just-api trial');
 const FREE = 2, KEY_FILE = join(homedir(), '.just-api-license'), KEY = /^txn_[a-z0-9]{26}$/;
 
 const fail = m => { console.error(m); process.exit(1); };
@@ -264,7 +267,7 @@ async function licensed() {
   try {
     const r = await fetch('https://just-api.ai/api/license?key=' + key, { signal: AbortSignal.timeout(8000) });
     const a = await r.json();
-    return a.valid === false ? { ok: false, why: a.reason } : { ok: true };
+    return a.valid === false ? { ok: false, why: a.reason } : { ok: true, until: a.until };
   } catch { return { ok: true }; } // Our server being down must never stop a paying user.
 }
 
@@ -273,6 +276,18 @@ async function cmdLicense(key) {
   writeFileSync(KEY_FILE, key + '\n', { mode: 0o600 });
   const l = await licensed();
   console.log(l.ok ? `License saved in ${KEY_FILE}.` : `Saved, but the key was not accepted: ${l.why} Write to hello@just-api.ai.`);
+}
+
+// One free key for each machine. Nothing is sent but the request itself.
+async function cmdTrial() {
+  const l = await licensed();
+  if (l.ok) return console.log(l.until ? `Your free key works until ${l.until}.` : 'This machine already has a license key.');
+  if (l.why) fail(l.why);
+  let a;
+  try { a = await (await fetch('https://just-api.ai/api/license', { method: 'POST', headers: { 'user-agent': 'just-api' }, signal: AbortSignal.timeout(8000) })).json(); } catch { /* said below */ }
+  if (!KEY.test(a?.key || '')) fail('just-api.ai did not answer. Try again in a minute, or write to hello@just-api.ai.');
+  writeFileSync(KEY_FILE, a.key + '\n', { mode: 0o600 });
+  console.log(`Done. Until ${a.until} every task, commit and bug runs without a limit.\nAfter that the first ${FREE} stay free, and a license for your company costs $99 once: https://just-api.ai/runner`);
 }
 
 // ---------- commands ----------
@@ -302,7 +317,7 @@ async function cmdRun(file, over = {}) {
   if (tasks.length > FREE && !over.demo) {
     const l = await licensed();
     if (l.why) console.log(l.why);
-    if (!l.ok) { left = tasks.length - FREE; tasks = tasks.slice(0, FREE); console.log(`Running the first ${FREE} tasks. The other ${left} need a license, $99 once: https://just-api.ai/runner\n`); }
+    if (!l.ok) { left = tasks.length - FREE; tasks = tasks.slice(0, FREE); console.log(`Running the first ${FREE} tasks. The other ${left} ${needs(l)}\n`); }
   }
   if (![runs, parallel, cap].every(Number.isFinite)) fail('--runs, --parallel and --max-cost must be numbers.');
   const jobs = [];
@@ -321,7 +336,7 @@ function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
   const longest = Math.max(0, ...results.filter(r => r.served.some(s => s.includes('haiku-5-5'))).map(r => r.tokens || 0));
   if (longest > 1e5) notes.push(`The prompts of Haiku 5.5 reached ${longest.toLocaleString('en-US')} tokens. Above 100,000 tokens each token costs five times as much. Leave out tools this agent does not need, with "calls" in the test file, and run the test again.`);
   if (stopped) notes.push(`Stopped at $${spent.toFixed(2)}, before all runs were done. Raise --max-cost to finish.`);
-  if (left) notes.push(`${left} more ${left === 1 ? 'task' : 'tasks'} of the test file ${left === 1 ? 'was' : 'were'} not run. The free version runs the first ${FREE}. A license covers all tasks and agents of your company, $99 once: https://just-api.ai/runner`);
+  if (left) notes.push(`${left} more ${left === 1 ? 'task' : 'tasks'} of the test file ${left === 1 ? 'was' : 'were'} not run. The free version runs the first ${FREE}. A license covers all tasks and agents of your company, $99 once: https://just-api.ai/runner. The command just-api trial takes the limit away for 14 days, free.`);
   const report = { made_with: `Just API ${VERSION}`, date: new Date().toISOString(), test: test.name || 'My agent', models, runs_per_task: runs, spent_usd: Math.round(spent * 10000) / 10000, verdicts, notes };
   const out = f => join(test.out || test.base, named(test.path, f));
   writeFileSync(out('report.json'), JSON.stringify(report, null, 1));
@@ -448,9 +463,10 @@ if (command === '__bridge') bridge();
 else if (command === 'run') await cmdRun(file);
 else if (command === 'demo') await cmdRun(join(HERE, 'example', 'just-api.json'), { runs: 3, demo: true });
 else if (command === 'license' || command === 'licence') await cmdLicense(plain[0]);
+else if (command === 'trial') await cmdTrial();
 else if (command === 'improve') await improve(file, { VERSION, choose, claude, describe, expand, extras, fail, flag, judge, loadTest, named, proof, why, work });
-else if (command === 'commits') await commits({ VERSION, FREE, choose, fail, flag, licensed });
-else if (command === 'bugs') await bugs({ VERSION, FREE, choose, claude, fail, flag, licensed });
+else if (command === 'commits') await commits({ VERSION, FREE, choose, fail, flag, licensed, needs });
+else if (command === 'bugs') await bugs({ VERSION, FREE, choose, claude, fail, flag, licensed, needs });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);
 else if (command === 'check' && plain[0]) await cmdCheck(plain[0]);

@@ -142,6 +142,8 @@ The copy follows your document and your rules. It has no sorting, no permissions
 
 Free for the demo, for the first two tasks of each test, and for two commits or two bugs per run. For more, one company buys one license, $99 once, at https://just-api.ai/runner. Save the key with `just-api license <key>`, or set `JUST_API_LICENSE`.
 
-Without a saved key nothing is sent to us. With one, a run of more than two tasks, commits or bugs sends the key to just-api.ai to check it, and nothing else. Your document, instructions, records and results go only to Claude, through your own account.
+To try everything first, run `just-api trial`. It gets a free key that works for 14 days, one for each machine, without an account.
+
+Without a saved key nothing is sent to us. `just-api trial` asks just-api.ai for a key and sends nothing about you or your project. With one, a run of more than two tasks, commits or bugs sends the key to just-api.ai to check it, and nothing else. Your document, instructions, records and results go only to Claude, through your own account.
 
 Questions: hello@just-api.ai

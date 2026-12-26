@@ -1,7 +1,7 @@
 {
   "name": "haiku-agents",
   "description": "Seven subagents for everyday coding jobs that run on Claude Haiku 5.5, with the results of our test",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "homepage": "https://just-api.ai/claude-code-subagents-haiku-5-5",
   "author": {
     "name": "Just API",

@@ -53,7 +53,7 @@ function installed(root, depth = 4, at = '') {
   return found;
 }
 
-export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
+export async function commits({ VERSION, FREE, choose, fail, flag, licensed, needs }) {
   const cwd = process.cwd(), git = (args, opts) => run('git', [...quiet, ...args], { cwd, ...opts });
   const top = await git(['rev-parse', '--show-toplevel']);
   if (top.code) fail('Start this inside a git repository.');
@@ -69,7 +69,7 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
   if (!all.length) fail('None of the last commits changed code and its tests together, so there is nothing to judge with. Look further back with --look-back 2000.');
 
   let count = want, free = false;
-  if (count > FREE) { const l = await licensed(); if (l.why) console.log(l.why); if (!l.ok) { count = FREE; free = true; console.log(`Testing ${FREE} commits. More need a license, $99 once: https://just-api.ai/runner\n`); } }
+  if (count > FREE) { const l = await licensed(); if (l.why) console.log(l.why); if (!l.ok) { count = FREE; free = true; console.log(`Testing ${FREE} commits. More ${needs(l)}\n`); } }
 
   const room = realpathSync(mkdtempSync(join(tmpdir(), 'just-api-commits-'))), links = installed(root), python = /pytest|python|tox|nox/.test(test);
   process.on('exit', () => rmSync(room, { recursive: true, force: true }));
@@ -196,7 +196,7 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
   console.log(`\n${report.headline}\n${report.advice}${stopped ? `\nStopped at $${spent.toFixed(2)}, before all runs were done. Raise --max-cost to finish.` : ''}${report.more > 0 ? `\n\n${more(report.more)}` : ''}\n\nReport: ${join(cwd, 'just-api-commits.html')}\nClaude usage: $${spent.toFixed(2)}`);
 }
 
-export const more = n => `${n} more of your last commits changed code and tests together. The free version tests 2 per run. A license covers all of them, for every repository of your company: $99 once, https://just-api.ai/runner`;
+export const more = n => `${n} more of your last commits changed code and tests together. The free version tests 2 per run. A license covers all of them, for every repository of your company: $99 once, https://just-api.ai/runner. The command just-api trial takes the limit away for 14 days, free`;
 // A permission rule of Claude Code for one folder and all below it. Rules for Edit also cover Write, rules for Read also Grep and Glob.
 export const inside = (tool, dir) => `${tool}(/${dir.split(sep).join('/')}/**)`;
 const many = n => `${n} ${n === 1 ? 'commit' : 'commits'}`;

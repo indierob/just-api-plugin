@@ -74,7 +74,7 @@ ${c.sample?.tests ? `<h3>The tests after a run of ${S}</h3>${pre(c.sample.tests)
 ${c.sample?.diff !== undefined ? `<details><summary>What ${S} wrote</summary>${pre(c.sample.diff)}</details>` : ''}<details><summary>What your commit did</summary>${pre(c.yours)}</details></section>`).join('\n')}
 <section><h2>What this does not show</h2><p>Passing tests do not make good code. Read what ${S} wrote next to your own commit. The tests were there before the change, which makes a task clearer than most requests. ${r.runs_per_commit === 1 ? 'One run for each commit shows a tendency. Use <code>--runs 3</code> to see how steady it is.' : `${r.runs_per_commit} runs show large differences, not rare failures.`}</p>
 ${r.skipped.length ? `<details><summary>${r.skipped.length} ${r.skipped.length === 1 ? 'commit was' : 'commits were'} left out</summary><ul>${r.skipped.map(s => `<li>${esc(s.sha.slice(0, 8))} ${esc(s.subject)}: ${esc(s.why)}</li>`).join('')}</ul></details>` : ''}</section>
-${r.more > 0 ? `<section><h2>${r.more} more ${r.more === 1 ? 'commit' : 'commits'} to test</h2><p>That many of your last commits also changed code and tests together. The free version tests 2 per run. <a href="https://just-api.ai/runner">A license</a> covers all of them, for every repository of your company, and costs $99 once.</p></section>` : ''}
+${r.more > 0 ? `<section><h2>${r.more} more ${r.more === 1 ? 'commit' : 'commits'} to test</h2><p>That many of your last commits also changed code and tests together. The free version tests 2 per run. <a href="https://just-api.ai/runner">A license</a> covers all of them, for every repository of your company, and costs $99 once. The command <code>just-api trial</code> takes the limit away for 14 days, free.</p></section>` : ''}
 <small>${esc(r.made_with)}, <a href="https://just-api.ai/own-commits">just-api.ai</a></small></body></html>`;
 }
 
@@ -106,6 +106,6 @@ ${[...b.reviews].sort((x, y) => (y.model === r.models.small) - (x.model === r.mo
 ${few ? '<li>A second review can give another result. <code>--runs 3</code> shows how steady it is.</li>' : ''}</ul>
 <details><summary>The request to the reviewers</summary><blockquote>${esc(r.request)}</blockquote></details>
 ${r.left_out.length ? `<details><summary>${r.left_out.length} ${r.left_out.length === 1 ? 'fix was' : 'fixes were'} left out</summary><ul>${r.left_out.map(s => `<li>${esc(s.sha.slice(0, 8))} ${esc(s.subject)}: ${esc(s.why)}</li>`).join('')}</ul></details>` : ''}</section>
-${r.more > 0 ? `<section><h2>${r.more} more ${r.more === 1 ? 'fix' : 'fixes'} to look at</h2><p>That many of your last fixes also lead back to one commit. The free version tests 2 bugs per run. <a href="https://just-api.ai/runner">A license</a> covers all of them, for every repository of your company, and costs $99 once.</p></section>` : ''}
+${r.more > 0 ? `<section><h2>${r.more} more ${r.more === 1 ? 'fix' : 'fixes'} to look at</h2><p>That many of your last fixes also lead back to one commit. The free version tests 2 bugs per run. <a href="https://just-api.ai/runner">A license</a> covers all of them, for every repository of your company, and costs $99 once. The command <code>just-api trial</code> takes the limit away for 14 days, free.</p></section>` : ''}
 <small>${esc(r.made_with)}, <a href="https://just-api.ai/own-bugs">just-api.ai</a></small></body></html>`;
 }

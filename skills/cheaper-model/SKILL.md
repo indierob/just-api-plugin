@@ -64,7 +64,7 @@ just-api run --from claude-sonnet-5-6 --to claude-haiku-5-5
 
 `--from` is the model ID in the code. Each task runs five times on each model. The program starts no new run after $5, or after the amount you give with `--max-cost`. In our tests a run of five to seven tasks cost between $0.14 and $1.42.
 
-If the program says that some tasks were left out for lack of a license, tell the user once: which tasks those are, that a license costs $99 once for the whole company, and that it is sold at https://just-api.ai/runner. Do not work around the limit, for example by splitting the test. The user saves a key with `just-api license <key>`. Give them the whole command with the path of the program.
+If the program says that some tasks were left out for lack of a license, tell the user once: which tasks those are, that a license costs $99 once for the whole company, and that it is sold at https://just-api.ai/runner. Tell them also that `just-api trial` takes the limit away for 14 days, free and without an account, and run it if they want that. It asks just-api.ai for a key and sends nothing about the project. Do not work around the limit, for example by splitting the test. The user saves a key with `just-api license <key>`. Give them the whole command with the path of the program.
 
 ## 6. Say what came out
 

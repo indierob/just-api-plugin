@@ -107,7 +107,7 @@ async function origin(git, c, ignore) {
   return sha && /^[0-9a-f]+$/.test(sha) && n * 2 > total ? sha : null;
 }
 
-export async function bugs({ VERSION, FREE, choose, claude, fail, flag, licensed }) {
+export async function bugs({ VERSION, FREE, choose, claude, fail, flag, licensed, needs }) {
   const cwd = process.cwd(), git = (args, opts) => run('git', [...quiet, ...args], { cwd: root, ...opts });
   let root = cwd;
   const top = await git(['rev-parse', '--show-toplevel']);
@@ -129,7 +129,7 @@ export async function bugs({ VERSION, FREE, choose, claude, fail, flag, licensed
   if (!all.length) fail('None of the last commits says that it fixes something in a few lines of code. Look further back with --look-back 5000.');
   const list = process.argv.includes('--list');
   let count = want, free = false;
-  if (!list && count > FREE) { const l = await licensed(); if (l.why) console.log(l.why); if (!l.ok) { count = FREE; free = true; console.log(`Testing ${FREE} bugs. More need a license, $99 once: https://just-api.ai/runner\n`); } }
+  if (!list && count > FREE) { const l = await licensed(); if (l.why) console.log(l.why); if (!l.ok) { count = FREE; free = true; console.log(`Testing ${FREE} bugs. More ${needs(l)}\n`); } }
 
   console.log('Looking for fixes and for the commits that had brought the bugs in.');
   const ignore = existsSync(join(root, '.git-blame-ignore-revs')) ? ['--ignore-revs-file', join(root, '.git-blame-ignore-revs')] : [];
@@ -237,7 +237,7 @@ export async function bugs({ VERSION, FREE, choose, claude, fail, flag, licensed
   console.log(`\n${report.headline}\n${report.advice}${stopped ? `\nStopped at $${spent.toFixed(2)}, before everything was done. Raise --max-cost to finish.` : ''}${report.more > 0 ? `\n\n${more(report.more)}` : ''}\n\nReport: ${join(cwd, 'just-api-bugs.html')}\nClaude usage: $${spent.toFixed(2)}`);
 }
 
-export const more = n => `${n} more ${n === 1 ? 'fix leads' : 'fixes lead'} back to one commit. The free version tests 2 bugs per run. A license covers all of them, for every repository of your company: $99 once, https://just-api.ai/runner`;
+export const more = n => `${n} more ${n === 1 ? 'fix leads' : 'fixes lead'} back to one commit. The free version tests 2 bugs per run. A license covers all of them, for every repository of your company: $99 once, https://just-api.ai/runner. The command just-api trial takes the limit away for 14 days, free`;
 const many = n => `${n} ${n === 1 ? 'bug' : 'bugs'}`;
 
 export function sums(r) {

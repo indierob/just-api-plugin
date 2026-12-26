@@ -1,6 +1,6 @@
 {
   "name": "just-api",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "description": "Finds out which tasks of your AI agent a cheaper Claude model can do, on a copy of your API, which of your past commits it could have made, and which of your past bugs it would have seen in a review",
   "type": "module",
   "bin": { "just-api": "just-api.mjs" },
