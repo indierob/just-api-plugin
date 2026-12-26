@@ -58,7 +58,7 @@ You get `just-api-commits.html` with the result, cost and time for each commit, 
 
 The work happens in temporary copies without your history, so the answer is not in `git log`. Installed packages (`node_modules`, `.venv`) are linked, not copied. Your files, branches and history stay as they are. Changes a model makes to tests or settings are undone before the tests run. A `CLAUDE.md` in the project is used, other Claude settings are not.
 
-The models run commands in Claude Code's sandbox, which lets them write only in their copy. On Linux it needs `bubblewrap` and `socat`. Without a sandbox, the program allows only your test command and a few commands that read.
+The models run commands in Claude Code's sandbox, which lets them write only in their copy. On Linux it needs `bubblewrap` and `socat`. Without a sandbox, the program allows only your test command and reading in the copy.
 
 At the end the program itself runs your tests on what the model wrote. This happens outside the sandbox, as when you run them yourself, so do not start it in a project whose tests change a real database. If your tests always use the same port or file, add `--parallel 1`.
 

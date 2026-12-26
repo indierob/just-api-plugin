@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
-import { inside, isSource, LOG, nice, quiet, run } from './commits.mjs';
+import { inside, isSource, literal, LOG, nice, quiet, run } from './commits.mjs';
 import { bugsHtml } from './report.mjs';
 
 const FIX = /\b(bug|bugs|bugfix|hotfix|fix|fixes|fixed|fixing|regression|regressed|crash|crashes|broken|incorrect|incorrectly|wrong|wrongly|leak|leaks|race|deadlock|overflow|must not|should not|shouldn't|no longer)\b/i;
@@ -87,13 +87,16 @@ const clean = body => body.replace(/^[A-Z][A-Za-z-]+-by: .*$/gm, '').replace(/\n
 
 // The commit that wrote most of the lines a fix removes or changes.
 async function origin(git, c, ignore) {
-  const diff = (await git(['show', '--format=', '-U0', '--no-renames', c.sha, '--', ...c.source])).out, by = new Map();
-  let file, total = 0;
+  const diff = (await git(['show', '--format=', '-U0', '--no-renames', c.sha, '--', ...c.source.map(literal)])).out, by = new Map();
+  let total = 0;
   const asks = [];
-  for (const part of diff.split(/^(?=--- |@@ )/m)) {
-    if (part.startsWith('--- ')) { file = part.split('\n')[0].replace(/^--- (a\/)?/, '').replace(/\t$/, ''); continue; }
-    const m = part.match(/^@@ -(\d+)(?:,(\d+))? /), n = m && Number(m[2] ?? 1);
-    if (n) asks.push([file, Number(m[1]), n, part.split('\n').filter(l => l.startsWith('-')).map(WORDS)]);
+  // Every line of the change itself starts with + or -, so "diff --git" and "@@" at the start of a line are always git's own.
+  for (const one of diff.split(/^diff --git .*\n/m).slice(1)) {
+    const [head, ...hunks] = one.split(/^(?=@@ )/m), file = head.match(/^--- (?:a\/)?(.*?)\t?$/m)?.[1];
+    for (const part of hunks) {
+      const m = part.match(/^@@ -(\d+)(?:,(\d+))? /), n = Number(m[2] ?? 1);
+      if (n) asks.push([file, Number(m[1]), n, part.split('\n').filter(l => l.startsWith('-')).map(WORDS)]);
+    }
   }
   for (const [f, at, n, counts] of asks) {
     const b = await git(['blame', '-w', '-s', '-l', ...ignore, '-L', `${at},+${n}`, `${c.sha}^`, '--', f]);
@@ -113,7 +116,7 @@ export async function bugs({ VERSION, FREE, choose, claude, fail, flag, licensed
   root = top.out.trim();
   if ((await git(['rev-parse', '--is-shallow-repository'])).out.trim() === 'true') console.log('This is a shallow clone, so older commits are missing. "git fetch --unshallow" brings them.\n');
   const want = Number(flag('count', 10)), runs = Number(flag('runs', 1)), parallel = Number(flag('parallel', 4)), cap = Number(flag('max-cost', 5)), lines = Number(flag('max-lines', 400));
-  if (![want, runs, parallel, cap, lines].every(n => Number.isFinite(n) && n > 0)) fail('--count, --runs, --parallel, --max-cost and --max-lines must be numbers.');
+  if (![want, runs, parallel].every(n => Number.isInteger(n) && n > 0) || !(cap > 0) || !(lines > 0)) fail('--count, --runs and --parallel must be whole numbers from 1, --max-cost and --max-lines numbers above 0.');
   const models = { large: flag('large', 'sonnet'), small: flag('small', 'haiku') }, judge = flag('judge', 'sonnet');
   if (models.large === models.small) fail('Name two different models with --large and --small.');
   const own = flag('request');
@@ -179,8 +182,7 @@ export async function bugs({ VERSION, FREE, choose, claude, fail, flag, licensed
     const dir = join(room, String(++made)), index = dir + '.index', env = { ...process.env, GIT_INDEX_FILE: index };
     mkdirSync(dir);
     try {
-      await git(['read-tree', p.old.sha], { env });
-      const w = await git(['checkout-index', '-a', '--prefix=' + dir + '/'], { env });
+      const t = await git(['read-tree', p.old.sha], { env }), w = t.code ? t : await git(['checkout-index', '-a', '--prefix=' + dir + '/'], { env });
       if (w.code) return { error: 'git could not write the copy: ' + w.err.slice(0, 200), cost: 0 };
       const memory = ['CLAUDE.md', '.claude/CLAUDE.md'].map(f => join(dir, f)).find(existsSync), start = Date.now();
       const a = await new Promise(done => {

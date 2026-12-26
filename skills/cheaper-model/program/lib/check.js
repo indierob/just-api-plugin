@@ -122,13 +122,14 @@ export function checkTools(input) {
     if (t?.name && !/^[a-zA-Z0-9_-]{1,128}$/.test(t.name)) refused.push({ path: t.name, why: 'name' });
     const union = ['anyOf', 'oneOf', 'allOf'].find(k => Array.isArray(root[k]));
     if (t?.name && union) refused.push({ path: t.name, why: union });
+    const about = String(t?.description ?? '');
     if (!t?.name || !LIST_NAME.test(snake(t.name)) || NOT_LIST.test(snake(t.name)) || /(^|_)(create|update|delete|add|remove|set|send|post|put)(_|$)/i.test(snake(t.name))) continue;
     const schema = t.input_schema || t.inputSchema || t.parameters || {};
     const paging = Object.entries(schema.properties || {}).map(([name, v]) => ({ name, ...v })).filter(isPaging);
     const output = Object.keys((t.outputSchema || {}).properties || {}).filter(n => MORE_FIELD.test(snake(n)));
-    const hint = paging.length ? 'parameter' : PAGE_TEXT.test(t.description || '') ? 'text' : output.length ? 'field' : null;
-    const saysAll = FULL_TEXT.test(t.description || '');
-    lists.push({ path: t.name, summary: (t.description || '').split('\n')[0].slice(0, 160), paging: paging.map(p => p.name), fields: output, hint, saysAll, silent: hint === null && !saysAll });
+    const hint = paging.length ? 'parameter' : PAGE_TEXT.test(about) ? 'text' : output.length ? 'field' : null;
+    const saysAll = FULL_TEXT.test(about);
+    lists.push({ path: t.name, summary: about.split('\n')[0].slice(0, 160), paging: paging.map(p => p.name), fields: output, hint, saysAll, silent: hint === null && !saysAll });
   }
   return { title: input.serverInfo?.name || '', operations: tools.length, lists, silent: lists.filter(l => l.silent), refused, general: false, tools: true, length: lengthOf(sizes) };
 }

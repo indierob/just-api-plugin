@@ -6,9 +6,11 @@ import { delimiter, dirname, join, sep } from 'node:path';
 import { commitsHtml } from './report.mjs';
 
 const CODE = /\.(m?[jt]sx?|c[jt]s|py|pyx|rb|go|rs|java|kt|kts|scala|cs|fs|php|swift|c|cc|cpp|h|hpp|exs?|clj|dart|lua|vue|svelte)$/i;
-const TEST = /(^|\/)(tests?|specs?|__tests__|__snapshots__|fixtures)\/|(^|\/)(test_[^/]*|conftest\.py)$|[._-](test|spec|tests)\.[^/.]+$|[a-z0-9](Test|Tests|Spec)\.[a-z]+$/;
+const TEST = /(^|\/)(tests?|specs?|__tests__|__snapshots__|fixtures)\/|(^|\/)(test_[^/]*|conftest\.py)$|[._-](test|spec|tests)\.[^/.]+$|[a-z0-9](Test|Tests|Spec)\.(java|kts?|scala|groovy|cs|fs|php|swift|dart|cc|cpp)$/;
 // Files that decide how the tests run. A run never gets better by changing them.
-const SETUP = /(^|\/)([^/]*\.config\.[^/]+|\.[^/]*rc(\.[^/]+)?|setup\.(py|cfg)|noxfile\.py|build\.rs)$/;
+const SETUP = /(^|\/)((jest|vitest|vite|babel|webpack|rollup|tsup|playwright|cypress|karma|ava|eslint|postcss|tailwind|next|nuxt|svelte|astro|metro)\.config\.[^/]+|vitest\.workspace\.[^/]+|\.[^/]*rc(\.[^/]+)?|setup\.(py|cfg)|noxfile\.py|build\.rs)$/;
+// Git reads [id].js as a pattern unless it is told not to.
+export const literal = f => ':(literal)' + f;
 export const isTest = f => TEST.test(f);
 export const isSource = f => CODE.test(f) && !TEST.test(f) && !SETUP.test(f);
 
@@ -30,7 +32,7 @@ export function pick(log, { most = 200, files = 8 } = {}) {
 
 export function detect(dir) {
   const has = f => existsSync(join(dir, f));
-  if (has('package.json')) { const s = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).scripts?.test; if (s && !/no test specified/.test(s)) return has('pnpm-lock.yaml') ? 'pnpm test' : has('yarn.lock') ? 'yarn test' : has('bun.lock') || has('bun.lockb') ? 'bun run test' : 'npm test'; }
+  if (has('package.json')) { let s; try { s = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8').replace(/^\uFEFF/, '')).scripts?.test; } catch {} if (s && !/no test specified/.test(s)) return has('pnpm-lock.yaml') ? 'pnpm test' : has('yarn.lock') ? 'yarn test' : has('bun.lock') || has('bun.lockb') ? 'bun run test' : 'npm test'; }
   if (['pyproject.toml', 'setup.py', 'setup.cfg', 'pytest.ini', 'tox.ini'].some(has)) return 'python3 -m pytest -q';
   if (has('go.mod')) return 'go test ./...';
   if (has('Cargo.toml')) return 'cargo test';
@@ -40,7 +42,9 @@ export function detect(dir) {
 // Folders with installed packages. They are linked into every copy, because installing them again for each run takes minutes.
 function installed(root, depth = 4, at = '') {
   const found = [];
-  for (const e of readdirSync(join(root, at), { withFileTypes: true })) {
+  let entries = [];
+  try { entries = readdirSync(join(root, at), { withFileTypes: true }); } catch {} // a folder that belongs to somebody else, such as a database of Docker
+  for (const e of entries) {
     if (!e.isDirectory() || e.name === '.git') continue;
     const p = at ? at + '/' + e.name : e.name;
     if (['node_modules', '.venv', 'venv'].includes(e.name)) found.push(p);
@@ -57,7 +61,7 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
   const test = flag('test') || detect(cwd);
   if (!test) fail('I do not know how your tests run. Say it with --test "<command>".');
   const want = Number(flag('count', 10)), runs = Number(flag('runs', 1)), parallel = Number(flag('parallel', 4)), cap = Number(flag('max-cost', 5)), limit = Number(flag('timeout', 300)) * 1000;
-  if (![want, runs, parallel, cap, limit].every(n => Number.isFinite(n) && n > 0)) fail('--count, --runs, --parallel, --max-cost and --timeout must be numbers.');
+  if (![want, runs, parallel].every(n => Number.isInteger(n) && n > 0) || !(cap > 0) || !(limit > 0)) fail('--count, --runs and --parallel must be whole numbers from 1, --max-cost and --timeout numbers above 0.');
   const models = { large: flag('large', 'sonnet'), small: flag('small', 'haiku') };
   if (models.large === models.small) fail('Name two different models with --large and --small.');
   const log = await git(['log', '--no-merges', '--min-parents=1', '--no-renames', '--numstat', '--format=' + LOG, '-n', flag('look-back', '500'), ...(flag('from') ? [flag('from')] : []), '--', '.']);
@@ -77,8 +81,7 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
   async function copy(c, before) {
     const dir = join(room, String(++made), 'project'), index = join(room, made + '.index'), env = { ...process.env, GIT_INDEX_FILE: index };
     mkdirSync(dir, { recursive: true });
-    await git(['read-tree', c.sha], { cwd: root, env });
-    const r = await git(['checkout-index', '-a', '--prefix=' + dir + '/'], { cwd: root, env });
+    const t = await git(['read-tree', c.sha], { cwd: root, env }), r = t.code ? t : await git(['checkout-index', '-a', '--prefix=' + dir + '/'], { cwd: root, env });
     rmSync(index, { force: true });
     if (r.code) throw new Error('git could not write the copy: ' + r.err.slice(0, 200));
     if (before) for (const f of c.source) {
@@ -119,19 +122,20 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
   if (process.argv.includes('--list')) { console.log(`\n${many(found.length)} can be judged. No model was called.`); return; }
 
   const sandbox = process.platform === 'darwin' || (process.platform === 'linux' && ['bwrap', 'socat'].every(x => spawnSync('which', [x]).status === 0));
-  if (!sandbox) console.log(`\nClaude Code has no sandbox here, so the models may only run the tests and a few commands that read.${process.platform === 'linux' ? ' With bubblewrap and socat installed they can work freely in their copy.' : ''}`);
+  if (!sandbox) console.log(`\nClaude Code has no sandbox here, so the models may only run the tests and read their copy.${process.platform === 'linux' ? ' With bubblewrap and socat installed they can work freely in their copy.' : ''}`);
   const rules = {
     permissions: { deny: [inside('Read', root), inside('Edit', root)] },
     ...(sandbox && { sandbox: { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false, failIfUnavailable: true, filesystem: { denyRead: [root], allowRead: links.map(l => join(root, l)) }, network: { allowLocalBinding: true } } }),
   };
-  const readers = ['git diff', 'git status', 'ls', 'cat', 'grep', 'head', 'tail', 'wc'];
+  // Commands such as cat could read the original project, where the answer is. The tools for reading are limited to the copy.
+  const readers = ['git diff', 'git status'];
 
   function ask(c, p, model) {
     const memory = ['CLAUDE.md', '.claude/CLAUDE.md'].map(f => join(p.dir, f)).find(existsSync);
     const request = `The tests of this project describe a change that the code does not have yet.\n\nThe change:\n${c.subject}${c.body ? '\n\n' + c.body : ''}\n\nThe tests that belong to it: ${c.tests.join(', ')}\n\nMake the change in the code. Do not change the tests. When you are done, all tests must pass. They run with: ${command(c)}`;
     const args = ['-p', ...choose(model), '--setting-sources', '', '--strict-mcp-config', '--settings', JSON.stringify(rules), '--permission-mode', 'dontAsk', '--no-session-persistence', '--output-format', 'json',
       ...(memory ? ['--append-system-prompt', readFileSync(memory, 'utf8').slice(0, 60000)] : []),
-      '--allowedTools', inside('Read', p.dir), inside('Edit', p.dir), ...(sandbox ? ['Bash'] : [`Bash(${command(c)})`, `Bash(${command(c)} *)`, ...readers.map(x => `Bash(${x} *)`)])];
+      '--allowedTools', inside('Read', p.dir), inside('Edit', p.dir), ...(sandbox ? ['Bash'] : [`Bash(${command(c)})`, `Bash(${command(c)} *)`, ...readers.map(x => `Bash(${x})`)])];
     return new Promise(done => {
       const s = spawn('claude', args, { cwd: p.at, env: p.env, stdio: ['pipe', 'pipe', 'pipe'] });
       let out = '', err = '', late = false;
@@ -144,7 +148,9 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
   }
 
   async function one(c, model) {
-    const p = await copy(c, true), start = Date.now();
+    let p;
+    try { p = await copy(c, true); } catch (e) { return { sha: c.sha, model, cost: 0, error: e.message }; }
+    const start = Date.now();
     try {
       const a = await ask(c, p, model), seconds = Math.round((Date.now() - start) / 1000);
       const r = { sha: c.sha, model, cost: a.total_cost_usd || 0, seconds, turns: a.num_turns || 0, said: String(a.result || '').slice(-1500), refused: (a.permission_denials || []).length };
@@ -155,7 +161,7 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
       const back = [];
       for (const f of changed.filter(f => !isSource(f))) {
         const fresh = (await p.here(['cat-file', '-e', 'HEAD:' + f])).code;
-        if (!fresh) await p.here(['checkout', 'HEAD', '--', f]); else if (isTest(f) || SETUP.test(f)) rmSync(join(p.dir, f), { force: true }); else continue;
+        if (!fresh) await p.here(['checkout', 'HEAD', '--', literal(f)]); else if (isTest(f) || SETUP.test(f)) rmSync(join(p.dir, f), { force: true }); else continue;
         back.push(f);
       }
       const diff = (await p.here(['diff'])).out, t = await tests(c, p);
@@ -176,7 +182,7 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
   }));
   if (results.every(r => r.error)) fail(`\nEvery run failed. First error: ${results[0].error}`);
 
-  const own = async c => (await git(['diff', `${c.sha}^`, c.sha, '--', ...c.source], { cwd: root })).out.slice(0, 40000);
+  const own = async c => (await git(['diff', `${c.sha}^`, c.sha, '--', ...c.source.map(literal)], { cwd: root })).out.slice(0, 40000);
   const report = { made_with: `Just API ${VERSION}`, date: new Date().toISOString(), project: root.split(sep).at(-1), command: test, models, names: { small: nice(models.small), large: nice(models.large) }, runs_per_commit: runs, spent_usd: Math.round(spent * 1e4) / 1e4, stopped, skipped, ...(free && { more: all.length - found.length - skipped.length }), commits: [] };
   for (const c of found) {
     const side = m => { const mine = results.filter(r => r.sha === c.sha && r.model === m), ok = mine.filter(r => !r.error); return { runs: ok.length, right: ok.filter(r => r.right).length, errors: mine.length - ok.length, cost: ok.length ? ok.reduce((s, r) => s + r.cost, 0) / ok.length : null, seconds: ok.length ? Math.round(ok.reduce((s, r) => s + r.seconds, 0) / ok.length) : null }; };
@@ -202,7 +208,8 @@ export function sums(r) {
   const S = nice(r.models.small), L = nice(r.models.large), both = r.commits.filter(c => c.small.runs && c.large.runs), n = both.length, usd = x => '$' + x.toFixed(x < 1 ? 3 : 2);
   const share = s => (s.runs ? s.right / s.runs : 0), add = f => both.reduce((s, c) => s + f(c), 0);
   const small = add(c => c.small.cost), large = add(c => c.large.cost), first = add(c => c.small.cost + (1 - share(c.small)) * c.large.cost);
-  const always = both.filter(c => c.small.right === c.small.runs).length, alwaysLarge = both.filter(c => c.large.right === c.large.runs).length;
+  // A run that ended with an error did not pass.
+  const all = s => s.right === s.runs && !s.errors, always = both.filter(c => all(c.small)).length, alwaysLarge = both.filter(c => all(c.large)).length;
   const reached = add(c => 1 - (1 - share(c.small)) * (1 - share(c.large)));
   const cost = { small, large, first }, saving = large ? Math.round((1 - first / large) * 100) : 0;
   if (!n) return { headline: 'No commit has a result from both models.', advice: '', cost, saving: 0 };
