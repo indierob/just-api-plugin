@@ -62,6 +62,27 @@ The models run commands in Claude Code's sandbox, which lets them write only in 
 
 At the end the program itself runs your tests on what the model wrote. This happens outside the sandbox, as when you run them yourself, so do not start it in a project whose tests change a real database. If your tests always use the same port or file, add `--parallel 1`.
 
+## Find out who would have caught your past bugs
+
+This helps you choose a model for code reviews, and test your review instructions. Run it in a git repository:
+
+```
+just-api bugs --list
+just-api bugs
+```
+
+It looks for commits that say they repair something and that change at most 20 lines of code, newest first. `git blame` shows which commit had written most of those lines. A model then sorts out the pairs that do not count: nothing was wrong, the bug was older than that commit, or nobody could have seen it. For each of the ten bugs that remain, both models review the older commit, with its message and the project as it was on that day. They do not know that there is a bug, and there is no history in the copy. At the end a model compares their remarks with the repair, without knowing who wrote which. `--list` stops before any model is called.
+
+You get `just-api-bugs.html` with every bug, who named it, what a review cost, all remarks, and how the bug was fixed.
+
+- `--request review.txt` tests your own review instructions instead of ours. Write only what to look for. The program adds the change and the format of the answer.
+- `--small haiku:high` lets Haiku think more. In our test it then named 23 of 35 bugs instead of 20.
+- `--large opus` compares with Opus. `--runs 3` repeats each review. `--max-lines 1000` allows larger commits than 400 lines. `--look-back 5000` searches further back than 1,000 commits. `--from <commit>` starts at an older one. `--judge opus` lets Opus sort the pairs.
+
+The models can only read files, and only in their copy. None of your code runs. Your files, branches and history stay as they are. A `CLAUDE.md` in the project is used, other Claude settings are not.
+
+A model decides which bugs count and which remarks name them, so read the remarks before you rely on a number. In 351 cases where we had read the remarks ourselves, the second step agreed with us 346 times.
+
 ## Correct the test
 
 If an expected outcome was wrong, correct the file and use `just-api report`. It judges the same runs again at no cost.
@@ -119,8 +140,8 @@ The copy follows your document and your rules. It has no sorting, no permissions
 
 ## License
 
-Free for the demo, for the first two tasks of each test and for two commits per run. For more, one company buys one license, $99 once, at https://just-api.ai/runner. Save the key with `just-api license <key>`, or set `JUST_API_LICENSE`.
+Free for the demo, for the first two tasks of each test, and for two commits or two bugs per run. For more, one company buys one license, $99 once, at https://just-api.ai/runner. Save the key with `just-api license <key>`, or set `JUST_API_LICENSE`.
 
-Without a saved key nothing is sent to us. With one, a run of more than two tasks or commits sends the key to just-api.ai to check it, and nothing else. Your document, instructions, records and results go only to Claude, through your own account.
+Without a saved key nothing is sent to us. With one, a run of more than two tasks, commits or bugs sends the key to just-api.ai to check it, and nothing else. Your document, instructions, records and results go only to Claude, through your own account.
 
 Questions: hello@just-api.ai

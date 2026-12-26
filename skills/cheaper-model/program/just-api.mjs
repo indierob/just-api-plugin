@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { answerKey, compare, createCopy, freeFields, onceKey, operations, outcome, pageable } from './lib/api.mjs';
 import { check, resolve } from './lib/check.js';
 import { load as yaml } from './lib/js-yaml.mjs';
+import { bugs } from './lib/bugs.mjs';
 import { commits } from './lib/commits.mjs';
 import { improve } from './lib/improve.mjs';
 import { html } from './lib/report.mjs';
@@ -33,13 +34,18 @@ const HELP = `Just API ${VERSION}
                                     judge them with your own tests. Your files and your history stay as they are
        --test "npm test"  --count 10  --runs 1  --large sonnet  --small haiku  --max-cost 5
        --list shows which commits can be judged and calls no model
+  just-api bugs                     in a git repository: take the last 10 bugs you fixed, go back to the commits
+                                    that brought them in, and see which model would have named them in a review.
+                                    The models only read. None of your code runs
+       --count 10  --runs 1  --large sonnet  --small haiku  --judge sonnet  --max-cost 5
+       --request <file> tries your own review instructions. --list calls no model
   just-api report [test.json]       judge the last runs again after you corrected the test file. Costs nothing
   just-api accept [test.json]       save the outcomes of the last run as the right ones
   just-api check <document>         free check: lists that hide missing rows. Calls no model
   just-api license <key>            save your license key on this machine
 
 The test file defaults to just-api.json. You need Node 20 or later and Claude Code, signed in or with ANTHROPIC_API_KEY.
-Without a license, a run covers the first 2 tasks of your test, or 2 commits. Licenses: https://just-api.ai/runner`;
+Without a license, a run covers the first 2 tasks of your test, 2 commits or 2 bugs. Licenses: https://just-api.ai/runner`;
 const FREE = 2, KEY_FILE = join(homedir(), '.just-api-license'), KEY = /^txn_[a-z0-9]{26}$/;
 
 const fail = m => { console.error(m); process.exit(1); };
@@ -444,6 +450,7 @@ else if (command === 'demo') await cmdRun(join(HERE, 'example', 'just-api.json')
 else if (command === 'license' || command === 'licence') await cmdLicense(plain[0]);
 else if (command === 'improve') await improve(file, { VERSION, choose, claude, describe, expand, extras, fail, flag, judge, loadTest, named, proof, why, work });
 else if (command === 'commits') await commits({ VERSION, FREE, choose, fail, flag, licensed });
+else if (command === 'bugs') await bugs({ VERSION, FREE, choose, claude, fail, flag, licensed });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);
 else if (command === 'check' && plain[0]) await cmdCheck(plain[0]);

@@ -77,3 +77,35 @@ ${r.skipped.length ? `<details><summary>${r.skipped.length} ${r.skipped.length =
 ${r.more > 0 ? `<section><h2>${r.more} more ${r.more === 1 ? 'commit' : 'commits'} to test</h2><p>That many of your last commits also changed code and tests together. The free version tests 2 per run. <a href="https://just-api.ai/runner">A license</a> covers all of them, for every repository of your company, and costs $99 once.</p></section>` : ''}
 <small>${esc(r.made_with)}, <a href="https://just-api.ai/own-commits">just-api.ai</a></small></body></html>`;
 }
+
+// The report of `bugs`: which past bugs each model would have named in a review.
+export function bugsHtml(r) {
+  const S = esc(r.names.small), L = esc(r.names.large), J = esc(r.names.judge), R = esc(r.names.reader), usd = x => (x == null ? 'n/a' : '$' + x.toFixed(3)), few = r.runs_per_bug === 1;
+  const word = s => (!s.runs ? 'No verdict' : few ? (s.named ? 'Named it' : 'Missed it') : `${s.named}/${s.runs}`), colour = s => (!s.runs ? COLOR.unclear : s.named === s.runs ? COLOR.move : s.named ? COLOR['fix first'] : COLOR.keep);
+  const cell = s => `<td class="n"><b style="color:${colour(s)}">${word(s)}</b><br><small>${usd(s.cost)}</small></td>`;
+  const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+  const list = fs => `<ul>${fs.map(f => `<li>${f.names_it ? '<b>Names it:</b> ' : ''}<code>${esc(f.file)}${f.line ? ':' + esc(f.line) : ''}</code> ${md(f.problem)}</li>`).join('')}</ul>`;
+  const review = (v, i, all) => { const m = v.model === r.models.small ? S : L, same = all.filter(x => x.model === v.model); return `<h3>${m}${same.length > 1 ? `, review ${same.indexOf(v) + 1}` : ''}</h3>${v.error ? `<p>${esc(v.error)}</p>` : v.findings.length ? list([...v.findings].sort((a, b) => Boolean(b.names_it) - Boolean(a.names_it))) : '<p>No remarks.</p>'}`; };
+  const mean = k => { const x = r.bugs.map(b => b[k].remarks).filter(n => n != null); return x.length ? (x.reduce((a, b) => a + b, 0) / x.length).toFixed(1) : 'n/a'; };
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(r.project)}: ${esc(r.headline)}</title><style>
+${CSS}
+pre{font:13px/1.5 ui-monospace,monospace;background:#f5f3ee;padding:12px 14px;overflow:auto;max-height:480px;white-space:pre;overflow-wrap:normal}</style></head><body>
+<small>${esc(r.project)}, ${esc(r.date.slice(0, 10))}</small><h1>${esc(r.headline)}</h1><p>${esc(r.advice)}</p>
+<p>These are bugs that your project has fixed. For each one, both models reviewed the commit that had brought it in, with the project as it was on that day. They did not know that there was a bug.</p>
+<div class="scroll"><table><thead><tr><th>Bug</th><th>${S}</th><th>${L}</th></tr></thead><tbody>
+${r.bugs.map(b => `<tr><td>${md(b.bug)}<br><small>Came with ${esc(b.brought_in_by.sha.slice(0, 8))}, fixed ${b.days === 0 ? 'the same day' : b.days === 1 ? 'one day later' : `${b.days} days later`} in ${esc(b.fix.sha.slice(0, 8))}</small></td>${cell(b.small)}${cell(b.large)}</tr>`).join('\n')}
+</tbody></table></div><small>${few ? 'One review by each model' : `Reviews that named the bug, of ${r.runs_per_bug}`}, and what a review cost, as Claude Code reports it. ${S} made ${mean('small')} remarks per review and ${L} ${mean('large')}</small>
+${r.stopped ? '<p>The test stopped at the cost limit, before everything was done.</p>' : ''}
+${r.bugs.map(b => `<section><h2>${md(b.brought_in_by.subject)}</h2><p>${md(b.bug)}</p>${b.unjudged ? `<p>${R} gave no verdict: ${esc(b.unjudged)}</p>` : ''}
+${[...b.reviews].sort((x, y) => (y.model === r.models.small) - (x.model === r.models.small)).map(review).join('\n')}
+<details><summary>How it was fixed: ${md(b.fix.subject)}</summary><pre>${esc(b.repair)}</pre></details></section>`).join('\n')}
+<section><h2>What this does not show</h2><ul>
+<li>${J} decided which bugs count, and ${R} which remarks name them. Read the remarks before you rely on a number.</li>
+<li>Remarks that do not name the bug can still be right, or wrong. Nobody checked them.</li>
+<li>These bugs were found and fixed in a few lines. Others may be harder to see.</li>
+${few ? '<li>A second review can give another result. <code>--runs 3</code> shows how steady it is.</li>' : ''}</ul>
+<details><summary>The request to the reviewers</summary><blockquote>${esc(r.request)}</blockquote></details>
+${r.left_out.length ? `<details><summary>${r.left_out.length} ${r.left_out.length === 1 ? 'fix was' : 'fixes were'} left out</summary><ul>${r.left_out.map(s => `<li>${esc(s.sha.slice(0, 8))} ${esc(s.subject)}: ${esc(s.why)}</li>`).join('')}</ul></details>` : ''}</section>
+${r.more > 0 ? `<section><h2>${r.more} more ${r.more === 1 ? 'fix' : 'fixes'} to look at</h2><p>That many of your last fixes also lead back to one commit. The free version tests 2 bugs per run. <a href="https://just-api.ai/runner">A license</a> covers all of them, for every repository of your company, and costs $99 once.</p></section>` : ''}
+<small>${esc(r.made_with)}, <a href="https://just-api.ai/own-bugs">just-api.ai</a></small></body></html>`;
+}

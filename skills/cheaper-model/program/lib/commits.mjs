@@ -1,6 +1,6 @@
 // `just-api commits`: lets both models make past commits of a repository again and judges them with the tests of that commit.
 import { execFile, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, sep } from 'node:path';
 import { commitsHtml } from './report.mjs';
@@ -12,8 +12,8 @@ const SETUP = /(^|\/)([^/]*\.config\.[^/]+|\.[^/]*rc(\.[^/]+)?|setup\.(py|cfg)|n
 export const isTest = f => TEST.test(f);
 export const isSource = f => CODE.test(f) && !TEST.test(f) && !SETUP.test(f);
 
-const run = (cmd, args, opts = {}) => new Promise(done => execFile(cmd, args, { maxBuffer: 1 << 28, ...opts }, (e, out, err) => done({ code: e ? e.code ?? 1 : 0, out, err: String(err) })));
-const quiet = ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', '-c', 'user.name=just-api', '-c', 'user.email=just-api@localhost', '-c', 'core.quotePath=false', '-c', 'core.autocrlf=false'];
+export const run = (cmd, args, opts = {}) => new Promise(done => execFile(cmd, args, { maxBuffer: 1 << 28, ...opts }, (e, out, err) => done({ code: e ? e.code ?? 1 : 0, out, err: String(err) })));
+export const quiet = ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', '-c', 'user.name=just-api', '-c', 'user.email=just-api@localhost', '-c', 'core.quotePath=false', '-c', 'core.autocrlf=false'];
 
 // Reads `git log --numstat` in the format of LOG and keeps commits that changed code and its tests, and not too much.
 export const LOG = '%x01%H%x02%s%x02%b%x02';
@@ -67,7 +67,7 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
   let count = want, free = false;
   if (count > FREE) { const l = await licensed(); if (l.why) console.log(l.why); if (!l.ok) { count = FREE; free = true; console.log(`Testing ${FREE} commits. More need a license, $99 once: https://just-api.ai/runner\n`); } }
 
-  const room = mkdtempSync(join(tmpdir(), 'just-api-commits-')), links = installed(root), python = /pytest|python|tox|nox/.test(test);
+  const room = realpathSync(mkdtempSync(join(tmpdir(), 'just-api-commits-'))), links = installed(root), python = /pytest|python|tox|nox/.test(test);
   process.on('exit', () => rmSync(room, { recursive: true, force: true }));
   process.on('SIGINT', () => process.exit(130));
   const envOf = dir => { const bins = links.filter(l => /venv$/.test(l)).map(l => join(dir, l, 'bin')); return { ...process.env, PATH: [...bins, process.env.PATH].join(delimiter), ...(python && { PYTHONPATH: ['src', '.', process.env.PYTHONPATH].filter(Boolean).join(delimiter), PYTHONDONTWRITEBYTECODE: '1' }) }; };
@@ -120,9 +120,8 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
 
   const sandbox = process.platform === 'darwin' || (process.platform === 'linux' && ['bwrap', 'socat'].every(x => spawnSync('which', [x]).status === 0));
   if (!sandbox) console.log(`\nClaude Code has no sandbox here, so the models may only run the tests and a few commands that read.${process.platform === 'linux' ? ' With bubblewrap and socat installed they can work freely in their copy.' : ''}`);
-  const slash = p => '/' + p.split(sep).join('/');
   const rules = {
-    permissions: { deny: [`Read(${slash(root)}/**)`, `Edit(${slash(root)}/**)`] },
+    permissions: { deny: [inside('Read', root), inside('Edit', root)] },
     ...(sandbox && { sandbox: { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false, failIfUnavailable: true, filesystem: { denyRead: [root], allowRead: links.map(l => join(root, l)) }, network: { allowLocalBinding: true } } }),
   };
   const readers = ['git diff', 'git status', 'ls', 'cat', 'grep', 'head', 'tail', 'wc'];
@@ -132,7 +131,7 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
     const request = `The tests of this project describe a change that the code does not have yet.\n\nThe change:\n${c.subject}${c.body ? '\n\n' + c.body : ''}\n\nThe tests that belong to it: ${c.tests.join(', ')}\n\nMake the change in the code. Do not change the tests. When you are done, all tests must pass. They run with: ${command(c)}`;
     const args = ['-p', ...choose(model), '--setting-sources', '', '--strict-mcp-config', '--settings', JSON.stringify(rules), '--permission-mode', 'dontAsk', '--no-session-persistence', '--output-format', 'json',
       ...(memory ? ['--append-system-prompt', readFileSync(memory, 'utf8').slice(0, 60000)] : []),
-      '--allowedTools', 'Read', 'Grep', 'Glob', 'Edit', 'Write', ...(sandbox ? ['Bash'] : [`Bash(${command(c)})`, `Bash(${command(c)} *)`, ...readers.map(x => `Bash(${x} *)`)])];
+      '--allowedTools', inside('Read', p.dir), inside('Edit', p.dir), ...(sandbox ? ['Bash'] : [`Bash(${command(c)})`, `Bash(${command(c)} *)`, ...readers.map(x => `Bash(${x} *)`)])];
     return new Promise(done => {
       const s = spawn('claude', args, { cwd: p.at, env: p.env, stdio: ['pipe', 'pipe', 'pipe'] });
       let out = '', err = '', late = false;
@@ -192,6 +191,8 @@ export async function commits({ VERSION, FREE, choose, fail, flag, licensed }) {
 }
 
 export const more = n => `${n} more of your last commits changed code and tests together. The free version tests 2 per run. A license covers all of them, for every repository of your company: $99 once, https://just-api.ai/runner`;
+// A permission rule of Claude Code for one folder and all below it. Rules for Edit also cover Write, rules for Read also Grep and Glob.
+export const inside = (tool, dir) => `${tool}(/${dir.split(sep).join('/')}/**)`;
 const many = n => `${n} ${n === 1 ? 'commit' : 'commits'}`;
 // "haiku" reads better as "Haiku". Full model IDs stay as they are.
 export const nice = m => m.replace(/^(haiku|sonnet|opus|fable)\b/, x => x[0].toUpperCase() + x.slice(1));
