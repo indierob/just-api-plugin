@@ -101,7 +101,7 @@ Each model ID is compared with the newest model of its family. `--to claude-haik
 just-api mock -- npm test
 ```
 
-It starts a stand-in for the Claude API on this machine, runs your command against it, and lists every request that Opus 5.6, Sonnet 5.6 or Haiku 5.5 would refuse, with what has to change. That also shows what a library such as LangChain or LiteLLM makes of your settings. It ends with an error if a request was refused. It needs no Claude account and sends nothing. Free without a limit.
+It starts a stand-in for the Claude API on this machine, runs your command against it, and lists every request that Opus 5.6, Sonnet 5.6 or Haiku 5.5 would refuse, with what has to change. That also shows what a library such as LangChain or LiteLLM makes of your settings, and of the tools of an MCP server: a tool in a form that no Claude model takes is refused here too (https://just-api.ai/mcp-tools-agent-libraries). It ends with an error if a request was refused. It needs no Claude account and sends nothing. Free without a limit.
 
 Your command gets the address in `ANTHROPIC_BASE_URL` and a made-up key. If your code sets an address of its own, take that out. Without a command, `just-api mock` waits on port 8787 (`--port` changes it) until you stop it.
 

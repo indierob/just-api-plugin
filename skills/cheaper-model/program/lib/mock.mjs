@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { faults } from './fix.js';
 import { cleanSchema, convertRequest, ENDS, nameOf, TARGETS } from './move.js';
 import { textBefore } from './prefix.js';
 
@@ -19,12 +20,30 @@ const own = t => !t.type || t.type === 'custom';
 const unfit = b => (Array.isArray(b.messages) ? b.messages : []).flatMap((m, i) => (m?.role === 'assistant' ? list(m.content) : []).filter(isThinking).filter(x => { const [mark, wrote, after] = String(x.signature || '').split('.'); return mark === 'mock' && wrote === nameOf(b.model) && after !== hash(textBefore(b, i)); }).map(() => i));
 const drops = b => b.thinking?.block_binding?.prefix_mismatch_behavior === 'drop_block';
 
+// Tools that no Claude model takes. The messages are the ones people report, see https://just-api.ai/claude-tool-schema-errors
+const UNFIT = /input_schema|\.custom\.name|Tool names must be unique/;
+function badTools(tools) {
+  const out = [], names = tools.filter(isObject).map(t => t.name);
+  tools.forEach((t, i) => {
+    if (!isObject(t) || !own(t)) return;
+    const at = `tools.${i}.custom`, x = t.input_schema, keys = isObject(x?.properties) ? Object.keys(x.properties) : [];
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(t.name || '')) out.push(`${at}.name: String should match pattern '^[a-zA-Z0-9_-]{1,128}$'`);
+    if (!isObject(x)) return out.push(`${at}.input_schema: Field required`);
+    if (['oneOf', 'allOf', 'anyOf'].some(k => k in x)) out.push(`${at}.input_schema: input_schema does not support oneOf, allOf, or anyOf at the top level`);
+    if (keys.some(k => !/^[a-zA-Z0-9_.-]{1,64}$/.test(k))) out.push(`${at}.input_schema.properties: Property keys should match pattern '^[a-zA-Z0-9_.-]{1,64}$'`);
+    if (faults(x).length) out.push(`${at}.input_schema: JSON schema is invalid. It must match JSON Schema draft 2020-12`);
+  });
+  if (new Set(names).size < names.length) out.push('tools: Tool names must be unique.');
+  return out;
+}
+
 // What the model in the request answers with a 400 or a 404. Each entry: { status, message }, in the words of the API where the documentation gives them.
 export function refusals(b, { version = '2023-06-01', beta = '' } = {}) {
   const out = [], no = (message, status = 400) => out.push({ status, message }), name = nameOf(b.model), id = `claude-${name}`, haiku = id === 'claude-haiku-5-5';
   if (!Array.isArray(b.messages) || !b.messages.length) no('messages: Field required');
   if (!(b.max_tokens > 0)) no('max_tokens: Field required');
   if (ENDS[name] && Date.parse(ENDS[name]) < Date.now()) no(`model: ${b.model}`, 404);
+  for (const m of badTools(Array.isArray(b.tools) ? b.tools : [])) no(m);
   if (!TARGETS[id]) return out;
   const kind = b.thinking?.type, effort = b.output_config?.effort;
   if (kind === 'enabled') no('thinking.type: "enabled" is not supported for this model. Use "adaptive".');
@@ -153,6 +172,8 @@ export function mock({ argv, flag, fail, log = console.log }) {
     if (r.refused.length) {
       const fresh = advice(r.body).filter(once); if (fresh.length) say(`     What has to change:\n${fresh.map(a => `     - ${a}`).join('\n')}`);
       const bound = 'The system prompt, a tool or an earlier message is not what it was before. To see which: run this again with --log requests.jsonl, then just-api compare requests.jsonl. If a library cuts old messages: https://just-api.ai/claude-agent-long-conversations';
+      const unfitTools = 'A tool in this request has a form that the Claude API refuses. Which one, why and how to repair it: https://just-api.ai/claude-tool-schema-errors. What your agent library does with such a tool: https://just-api.ai/mcp-tools-agent-libraries';
+      if (r.refused.some(x => UNFIT.test(x.message)) && once(unfitTools)) say(`     ${unfitTools}`);
       if (r.refused.some(x => /different conversation/.test(x.message)) && once(bound)) say(`     ${bound}`);
     }
     for (const a of r.remarks) if (once(a)) say(`     Request ${r.n}: ${a}`);
