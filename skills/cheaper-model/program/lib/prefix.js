@@ -52,6 +52,12 @@ function blocks(req, named) {
   ];
 }
 
+// Everything a thinking block in message i is bound to, as one text: the tools, the system prompt and the earlier messages, without other thinking blocks.
+export function textBefore(req, i) {
+  const messages = (req.messages || []).slice(0, i);
+  return blocks({ ...req, messages }, refersTo(messages)).filter(x => !x.thinking).map(x => `${x.section}${x.role || ''}${x.equal}`).join('\n');
+}
+
 // ---- Reading what somebody pasted
 const isRequest = x => isObject(x) && Array.isArray(x.messages);
 const isResponse = x => isObject(x) && x.role === 'assistant' && Array.isArray(x.content) && (x.type === 'message' || x.usage || x.stop_reason);

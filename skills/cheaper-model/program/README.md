@@ -95,6 +95,22 @@ It reads the project in the current folder, or in the folder you name, and lists
 
 Each model ID is compared with the newest model of its family. `--to claude-haiku-5-5` checks everything against one model, and `--json` prints the list as data. The search goes by patterns, so some hits are harmless, and a value that your code puts together elsewhere stays unseen. In a git repository, ignored files are left out.
 
+## Test your program with the new models, without Claude
+
+```
+just-api mock -- npm test
+```
+
+It starts a stand-in for the Claude API on this machine, runs your command against it, and lists every request that Opus 5.6, Sonnet 5.6 or Haiku 5.5 would refuse, with what has to change. That also shows what a library such as LangChain or LiteLLM makes of your settings. It ends with an error if a request was refused. It needs no Claude account and sends nothing. Free without a limit.
+
+Your command gets the address in `ANTHROPIC_BASE_URL` and a made-up key. If your code sets an address of its own, take that out. Without a command, `just-api mock` waits on port 8787 (`--port` changes it) until you stop it.
+
+- `--to claude-opus-5-6` tests every request as if it went to that model. A library that adapts to the model still sees the old name, so also try the new name in your code.
+- `--call order_status` lets the stand-in call that tool once per question, with made-up arguments. Your program then really runs it, so name only tools that do no harm. Without `--call` it never calls a tool.
+- `--log requests.jsonl` saves the requests for `just-api compare`.
+
+Answers are made up: a sentence, or the smallest JSON that fits the schema you asked for. The stand-in follows Anthropic's documentation, read on 27 December 2026, and is not the real API. It does not cover Amazon Bedrock, Google Cloud, batches or tools that run on Anthropic's servers.
+
 ## Find out why the prompt cache misses
 
 ```
