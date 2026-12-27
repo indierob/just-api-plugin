@@ -15,6 +15,10 @@ const list = c => (typeof c === 'string' ? [{ type: 'text', text: c }] : Array.i
 const isThinking = b => /thinking$/.test(b.type || ''), called = c => c.some(b => /tool_use$/.test(b.type || ''));
 const own = t => !t.type || t.type === 'custom';
 
+// Thinking blocks of ours that no longer fit what comes before them. The signature says which model wrote a block and after which conversation. Real ones cannot be checked here.
+const unfit = b => (Array.isArray(b.messages) ? b.messages : []).flatMap((m, i) => (m?.role === 'assistant' ? list(m.content) : []).filter(isThinking).filter(x => { const [mark, wrote, after] = String(x.signature || '').split('.'); return mark === 'mock' && wrote === nameOf(b.model) && after !== hash(textBefore(b, i)); }).map(() => i));
+const drops = b => b.thinking?.block_binding?.prefix_mismatch_behavior === 'drop_block';
+
 // What the model in the request answers with a 400 or a 404. Each entry: { status, message }, in the words of the API where the documentation gives them.
 export function refusals(b, { version = '2023-06-01', beta = '' } = {}) {
   const out = [], no = (message, status = 400) => out.push({ status, message }), name = nameOf(b.model), id = `claude-${name}`, haiku = id === 'claude-haiku-5-5';
@@ -40,10 +44,8 @@ export function refusals(b, { version = '2023-06-01', beta = '' } = {}) {
   messages.forEach((m, i) => list(m?.content).filter(isThinking).forEach(x => {
     if (m.role !== 'assistant') return no(`messages.${i}: a thinking block belongs in an assistant message.`);
     if (x.cache_control) no(`messages.${i}: a thinking block cannot have cache_control.`);
-    // Our own signatures say which model wrote the block and after which conversation. Real ones cannot be checked here.
-    const [mark, wrote, after] = String(x.signature || '').split('.');
-    if (mark === 'mock' && wrote === name && after !== hash(textBefore(b, i))) no(`messages.${i}: The block is bound to a different conversation.`);
   }));
+  if (!drops(b)) for (const i of unfit(b).slice(0, 1)) no(`messages.${i}: The block is bound to a different conversation.`);
   return out;
 }
 // Accepted, and still worth a look.
@@ -51,6 +53,7 @@ export function remarks(b) {
   const out = [], messages = Array.isArray(b.messages) ? b.messages : [], from = messages.findLastIndex(m => m?.role === 'user' && !list(m.content).some(x => x.type === 'tool_result'));
   if (/^(opus|sonnet)-5-[56]$|^haiku-5-5$/.test(nameOf(b.model) || '') && b.thinking?.type !== 'disabled') {
     if (messages.slice(from + 1).some(m => m?.role === 'assistant' && called(list(m.content)) && !list(m.content).some(isThinking))) out.push('A tool call goes back without its thinking block. The model carries on without the reasoning behind the call. Anthropic asks for every thinking block of the turn: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/blocks');
+    const gone = drops(b) ? unfit(b).length : 0; if (gone) out.push(`The system prompt, a tool or an earlier message is not what it was before. The request sets drop_block, so there is no error, but Claude loses the reasoning of ${gone} earlier answer${s(gone)}. To see what changed, use --log and just-api compare.`);
     if (b.max_tokens > 0 && b.max_tokens < 16000 && b.tools?.length) out.push(`max_tokens is ${b.max_tokens.toLocaleString('en')}. Thinking counts towards it, so an answer can be cut off. You pay only for what the model writes.`);
   }
   if (b.output_format) out.push('output_format is the old name. Use output_config.format, then the beta header can go too.');
@@ -130,7 +133,7 @@ export function mock({ argv, flag, fail, log = console.log }) {
     if (!command.length || r.refused.length) say(`${r.n}  ${model}  ${r.refused.length ? `${r.refused[0].status} ${r.refused.map(x => x.message).join(' · ')}` : 'accepted'}`);
     if (r.refused.length) {
       const fresh = advice(r.body).filter(once); if (fresh.length) say(`     What has to change:\n${fresh.map(a => `     - ${a}`).join('\n')}`);
-      const bound = 'The system prompt, a tool or an earlier message is not what it was before. To see which: run this again with --log requests.jsonl, then just-api compare requests.jsonl';
+      const bound = 'The system prompt, a tool or an earlier message is not what it was before. To see which: run this again with --log requests.jsonl, then just-api compare requests.jsonl. If a library cuts old messages: https://just-api.ai/claude-agent-long-conversations';
       if (r.refused.some(x => /different conversation/.test(x.message)) && once(bound)) say(`     ${bound}`);
     }
     for (const a of r.remarks) if (once(a)) say(`     Request ${r.n}: ${a}`);

@@ -109,6 +109,8 @@ Your command gets the address in `ANTHROPIC_BASE_URL` and a made-up key. If your
 - `--call order_status` lets the stand-in call that tool once per question, with made-up arguments. Your program then really runs it, so name only tools that do no harm. Without `--call` it never calls a tool.
 - `--log requests.jsonl` saves the requests for `just-api compare`.
 
+Try a long conversation too, with 30 questions one after the other. Libraries such as Agno and Mastra cut old messages by themselves, and then the new models refuse the thinking that is left: https://just-api.ai/claude-agent-long-conversations
+
 Answers are made up: a sentence, or the smallest JSON that fits the schema you asked for. The stand-in follows Anthropic's documentation, read on 27 December 2026, and is not the real API. It does not cover Amazon Bedrock, Google Cloud, batches or tools that run on Anthropic's servers.
 
 ## Find out why the prompt cache misses
