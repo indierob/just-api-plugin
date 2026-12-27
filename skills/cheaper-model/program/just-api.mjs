@@ -55,6 +55,8 @@ const HELP = `Just API ${VERSION}
   just-api mock -- <your command>   runs your program against a stand-in for the Claude API that refuses what Opus 5.6,
                                     Sonnet 5.6 and Haiku 5.5 refuse. Uses no Claude, sends nothing. --to claude-opus-5-6
                                     tests every request for that model  --call <tool>  --log requests.jsonl  --port 8787
+       --stop refusal               ends answers early, also max_tokens or schema_enforcement_failed, and says whether
+                                    your program used the tool call of such an answer
   just-api report [test.json]       judge the last runs again after you corrected the test file. Costs nothing
   just-api accept [test.json]       save the outcomes of the last run as the right ones
   just-api check <document>         free check: lists that hide missing rows. Calls no model

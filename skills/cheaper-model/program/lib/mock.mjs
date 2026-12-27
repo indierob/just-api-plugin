@@ -81,9 +81,24 @@ function answer(b, call) {
   return [{ type: 'text', text: format?.schema ? JSON.stringify(sample(format.schema)) : 'This is a made-up answer from just-api mock.' }];
 }
 
-// onRequest gets { n, body, refused, remarks } for each request.
-export function mockServer({ to, call = [], onRequest = () => {} } = {}) {
-  let n = 0;
+// Answers that end early (--stop). What each one holds is from https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses and
+// https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting, read on 27 December 2026.
+export const STOPS = ['refusal', 'max_tokens', 'schema_enforcement_failed', 'model_context_window_exceeded'];
+const strict = (b, name) => (Array.isArray(b.tools) ? b.tools : []).some(t => t?.strict && (!name || t.name === name));
+function cutShort(b, content, stop) {
+  const tool = content.find(x => x.type === 'tool_use'), text = content.find(x => x.type === 'text'), rest = content.filter(isThinking);
+  if (stop === 'schema_enforcement_failed') { // Only the 5.6 models and later give this one, and only with a schema to miss
+    if (!/^(opus|sonnet)-5-6$/.test(nameOf(b.model) || '') || !(tool ? strict(b, tool.name) : b.output_config?.format || b.output_format)) return null;
+    return tool ? content : [...rest, { ...text, text: text.text.slice(0, text.text.length / 2) }];
+  }
+  if (stop === 'refusal') return tool ? content : []; // It can come after a complete call, or before any output
+  if (!tool) return [...rest, { ...text, text: text.text.slice(0, text.text.length / 2) }];
+  return strict(b, tool.name) ? rest : [...rest, { ...tool, input: Object.fromEntries(Object.entries(tool.input).slice(0, -1)) }]; // A strict call that was cut off is left out
+}
+
+// onRequest gets { n, body, refused, remarks, stopped, ran } for each request. ran: results that came back for calls of an answer that had ended early.
+export function mockServer({ to, call = [], stop, onRequest = () => {} } = {}) {
+  let n = 0; const early = new Map();
   return createServer((req, res) => {
     let raw = ''; res.setHeader('connection', 'close');
     req.on('data', d => (raw += d)).on('end', () => {
@@ -94,22 +109,25 @@ export function mockServer({ to, call = [], onRequest = () => {} } = {}) {
       try { b = JSON.parse(raw); if (!isObject(b)) throw 0; } catch { return error(400, 'The request body is not valid JSON.'); }
       if (/count_tokens$/.test(path)) return send(200, { input_tokens: Math.ceil(raw.length / 4) });
       const body = to ? { ...b, model: to } : b, refused = refusals(body, { version: req.headers['anthropic-version'], beta: `${req.headers['anthropic-beta'] || ''}` });
-      onRequest({ n: ++n, asked: b.model, body, refused, remarks: remarks(body) });
-      if (refused.length) return error(refused[0].status, refused[0].message);
+      const ran = (Array.isArray(body.messages) ? body.messages : []).flatMap(m => list(m?.content)).filter(x => x.type === 'tool_result' && early.has(x.tool_use_id)).map(x => ({ name: early.get(x.tool_use_id), result: list(x.content).map(y => y.text || '').join(' ') }));
+      n++; const tell = stopped => onRequest({ n, asked: b.model, body, refused, remarks: remarks(body), stopped, ran });
+      if (refused.length) { tell(false); return error(refused[0].status, refused[0].message); }
       const thinks = body.thinking?.type !== 'disabled' && TARGETS['claude-' + nameOf(body.model)], summary = body.thinking?.display === 'summarized' ? 'A made-up summary.' : '';
-      const content = [...(thinks ? [{ type: 'thinking', thinking: summary, signature: `mock.${nameOf(body.model)}.${hash(textBefore(body, body.messages.length))}` }] : []), ...answer(body, call)];
-      const stop_reason = called(content) ? 'tool_use' : 'end_turn', usage = { input_tokens: Math.ceil(raw.length / 4), output_tokens: 50, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
-      const message = { id: `msg_mock_${n}`, type: 'message', role: 'assistant', model: b.model, content, stop_reason, stop_sequence: null, usage };
+      let content = [...(thinks ? [{ type: 'thinking', thinking: summary, signature: `mock.${nameOf(body.model)}.${hash(textBefore(body, body.messages.length))}` }] : []), ...answer(body, call)];
+      const cut = stop && !(call.length && !called(content)) ? cutShort(body, content, stop) : null; if (cut) { content = cut; for (const x of cut) if (x.type === 'tool_use') early.set(x.id, x.name); }
+      tell(!!cut);
+      const stop_reason = cut ? stop : called(content) ? 'tool_use' : 'end_turn', stop_details = cut && stop === 'refusal' ? { type: 'refusal', category: null, explanation: 'A made-up refusal from just-api mock.' } : null, usage = { input_tokens: Math.ceil(raw.length / 4), output_tokens: 50, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+      const message = { id: `msg_mock_${n}`, type: 'message', role: 'assistant', model: b.model, content, stop_reason, stop_sequence: null, stop_details, usage };
       if (!b.stream) return send(200, message);
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       const event = (type, x) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...x })}\n\n`);
-      event('message_start', { message: { ...message, content: [], stop_reason: null } });
+      event('message_start', { message: { ...message, content: [], stop_reason: null, stop_details: null } });
       content.forEach((c, index) => {
         event('content_block_start', { index, content_block: c.type === 'thinking' ? { type: 'thinking', thinking: '', signature: '' } : c.type === 'text' ? { type: 'text', text: '' } : { ...c, input: {} } });
         for (const delta of c.type === 'thinking' ? [...(c.thinking ? [{ type: 'thinking_delta', thinking: c.thinking }] : []), { type: 'signature_delta', signature: c.signature }] : c.type === 'text' ? [{ type: 'text_delta', text: c.text }] : [{ type: 'input_json_delta', partial_json: JSON.stringify(c.input) }]) event('content_block_delta', { index, delta });
         event('content_block_stop', { index });
       });
-      event('message_delta', { delta: { stop_reason, stop_sequence: null }, usage: { output_tokens: 50 } }); event('message_stop', {}); res.end();
+      event('message_delta', { delta: { stop_reason, stop_sequence: null, stop_details }, usage: { output_tokens: 50 } }); event('message_stop', {}); res.end();
     });
   });
 }
@@ -120,11 +138,12 @@ function advice(body) { try { const r = convertRequest(body, TARGETS['claude-' +
 export function mock({ argv, flag, fail, log = console.log }) {
   const cut = argv.indexOf('--'), command = cut < 0 ? [] : argv.slice(cut + 1), options = cut < 0 ? argv : argv.slice(0, cut);
   const value = name => (options.includes('--' + name) ? flag(name) : undefined), all = name => options.flatMap((a, i) => (a === '--' + name && options[i + 1] ? options[i + 1].split(',') : []));
-  const to = value('to'), port = +(value('port') ?? (command.length ? 0 : 8787)), file = value('log');
+  const to = value('to'), stop = value('stop'), port = +(value('port') ?? (command.length ? 0 : 8787)), file = value('log');
   if (to && !TARGETS[to]) return fail(`--to can be ${Object.keys(TARGETS).join(', ')}.`);
+  if (options.includes('--stop') && !STOPS.includes(stop)) return fail(`--stop can be ${STOPS.join(', ')}.`);
   if (!Number.isInteger(port) || port < 0 || port > 65535) return fail('--port takes a number, such as 8787.');
   if (file) try { writeFileSync(file, ''); } catch { return fail(`Cannot write ${file}.`); }
-  const seen = { all: 0, refused: 0, remarks: 0 }, told = new Set(), unknown = new Set(), say = command.length ? m => console.error(m) : log;
+  const seen = { all: 0, refused: 0, remarks: 0, stopped: 0, ran: 0 }, told = new Set(), unknown = new Set(), say = command.length ? m => console.error(m) : log;
   const once = m => { if (told.has(m)) return false; told.add(m); return true; };
   const onRequest = r => {
     seen.all++; if (file) appendFileSync(file, JSON.stringify(r.body) + '\n');
@@ -137,22 +156,25 @@ export function mock({ argv, flag, fail, log = console.log }) {
       if (r.refused.some(x => /different conversation/.test(x.message)) && once(bound)) say(`     ${bound}`);
     }
     for (const a of r.remarks) if (once(a)) say(`     Request ${r.n}: ${a}`);
+    if (r.stopped) seen.stopped++;
+    for (const x of r.ran) if (once(`${x.name} ${x.result}`)) { seen.ran++; say(`     Request ${r.n} brings a result for ${x.name}, but the answer with that call had ended with ${stop}. Such a call should not run. Result: ${JSON.stringify(x.result.slice(0, 120))}`); }
   };
   const end = () => {
     say(`\n${seen.all} request${s(seen.all)}: ${seen.refused} refused${seen.remarks ? `, ${seen.remarks} accepted with a remark` : ''}.${file && seen.all ? ` Saved in ${file}. For the prompt cache: just-api compare ${file}` : ''}`);
+    if (stop && seen.all) say(seen.stopped ? `${seen.stopped} answer${s(seen.stopped)} ended with ${stop}. ${seen.ran ? 'Your program used a tool call from such an answer: https://just-api.ai/claude-stop-reason-agent-libraries' : all('call').length ? `No result came back for a call in them. Look in your own log whether ${all('call').join(' or ')} ran all the same: a program can run it and stop there.` : 'Look at what your program made of them.'}` : stop === 'schema_enforcement_failed' ? 'No answer ended with schema_enforcement_failed. Only Opus 5.6 and Sonnet 5.6 give it, and only for a request with structured outputs or a strict tool.' : `No answer ended with ${stop}.`);
     if (!seen.all) say('Nothing arrived. If your code sets its own address for Claude, set it to this one there.');
     if (unknown.size) say(`Not checked, because we only know the rules of Opus 5.6, Sonnet 5.6 and Haiku 5.5: ${[...unknown].join(', ')}. Add --to claude-opus-5-6 to test every request as if it went to Opus 5.6.`);
     say('This is a stand-in with the rules from Anthropic’s documentation, not the real API: https://just-api.ai/claude-5-6-agent-libraries');
   };
-  const server = mockServer({ to, call: all('call'), onRequest });
+  const server = mockServer({ to, stop, call: all('call'), onRequest });
   server.on('error', e => fail(e.code === 'EADDRINUSE' ? `Port ${port} is in use. Choose another one with --port.` : e.message));
   server.listen(port, '127.0.0.1', () => {
     const url = `http://127.0.0.1:${server.address().port}`;
-    if (!command.length) { log(`A stand-in for the Claude API listens on ${url}. Point your code at it:\n\n  ANTHROPIC_BASE_URL=${url} ANTHROPIC_API_KEY=mock\n\nCtrl+C ends it.\n`); process.on('SIGINT', () => { end(); process.exit(seen.refused ? 1 : 0); }); return; }
+    if (!command.length) { log(`A stand-in for the Claude API listens on ${url}. Point your code at it:\n\n  ANTHROPIC_BASE_URL=${url} ANTHROPIC_API_KEY=mock\n\nCtrl+C ends it.\n`); process.on('SIGINT', () => { end(); process.exit(seen.refused || seen.ran ? 1 : 0); }); return; }
     // A made-up key, so that nothing is spent if the program calls the real API after all.
     const env = { ...process.env, ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: 'mock' }; delete env.ANTHROPIC_AUTH_TOKEN;
     const child = spawn(command[0], command.slice(1), { stdio: 'inherit', env });
     child.on('error', e => fail(`Cannot start ${command[0]}: ${e.message}`));
-    child.on('exit', code => { end(); server.close(); process.exit(code || (seen.refused ? 1 : 0)); });
+    child.on('exit', code => { end(); server.close(); process.exit(code || (seen.refused || seen.ran ? 1 : 0)); });
   });
 }

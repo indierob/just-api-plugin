@@ -107,6 +107,7 @@ Your command gets the address in `ANTHROPIC_BASE_URL` and a made-up key. If your
 
 - `--to claude-opus-5-6` tests every request as if it went to that model. A library that adapts to the model still sees the old name, so also try the new name in your code.
 - `--call order_status` lets the stand-in call that tool once per question, with made-up arguments. Your program then really runs it, so name only tools that do no harm. Without `--call` it never calls a tool.
+- `--stop refusal` ends the answers early. With `--call`, the answer holds that tool call and a refusal, and a program should not run such a call. Many agent libraries do: https://just-api.ai/claude-stop-reason-agent-libraries. It ends with an error if a result comes back for the call. Other values: `max_tokens`, `model_context_window_exceeded`, and `schema_enforcement_failed` for requests with structured outputs or a strict tool.
 - `--log requests.jsonl` saves the requests for `just-api compare`.
 
 Try a long conversation too, with 30 questions one after the other. Libraries such as Agno and Mastra cut old messages by themselves, and then the new models refuse the thinking that is left: https://just-api.ai/claude-agent-long-conversations
