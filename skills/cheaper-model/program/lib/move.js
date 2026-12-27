@@ -111,7 +111,7 @@ export function convertRequest(input, target) {
     if (choice === 'any' || choice === 'tool') {
       const name = body.tool_choice.name, t = tools.find(x => x?.name === name); delete body.tool_choice.name; body.tool_choice.type = 'auto';
       changes.push(`\`tool_choice\` is now \`auto\`. ${at} refuses \`any\` and \`tool\`.`);
-      todo.push(`The model now decides whether to call a tool. Add a sentence to the system prompt, such as “Always answer by calling ${name ? `\`${name}\`` : 'one of the tools'}.” Your code also needs a plan for an answer without a \`tool_use\` block.`);
+      todo.push(`The model now decides whether to call a tool. Add a sentence to the system prompt, such as “Always answer by calling ${name ? `\`${name}\`` : 'one of the tools'}, exactly once, for every message.” In [our test](https://just-api.ai/claude-forced-tool-choice) no model skipped the tool after that. Without it, Sonnet 5.6 skipped it in 20 of 55 runs. Your code also needs a plan for an answer without a \`tool_use\` block.`);
       if (own(t) && !t.strict) { const why = unfit(t.input_schema); if (why) notes.push(`To be sure that the arguments of \`${name}\` fit the schema, set \`"strict": true\` on it. First, ${why}.`); else { t.strict = true; changes.push(`\`${name}\` is now \`strict\`, so its arguments always fit the schema.`); } }
     }
     const gone = new Set();
@@ -153,7 +153,7 @@ const RULES = [ // [pattern, what to do, only on the 5.6 models]
   [String.raw`budget_?tokens`, () => 'A thinking budget returns a 400. Use `"thinking": {"type": "adaptive"}` and set `output_config.effort`.'],
   [String.raw`thinking[\s\S]{0,60}?type${V}["']disabled["']`, at => `${at} always thinks. Remove \`thinking\` and set \`output_config.effort\` to \`low\`.`, true],
   [String.raw`["']between_tools["']`, () => 'Only Sonnet 5.5 accepts `between_tools`. Remove `thinking` and set `output_config.effort` to `low`.'],
-  [String.raw`\btool_?choice[\s\S]{0,60}?type${V}["'](?:any|tool)["']`, at => `${at} refuses a forced tool. Use \`auto\`, say in the prompt when to call the tool, and handle an answer without a \`tool_use\` block.`, true],
+  [String.raw`\btool_?choice[\s\S]{0,60}?type${V}["'](?:any|tool)["']`, at => `${at} refuses a forced tool. Use \`auto\`, [say in the system prompt](https://just-api.ai/claude-forced-tool-choice) when to call the tool, and handle an answer without a \`tool_use\` block.`, true],
   [String.raw`\b(?:temperature|top_?p|top_?k)(?:["']?\s*[:=](?![=\s]*(?:["'{=]|(?:number|float|int|integer|Optional|str|string|z\.)\b))|\(\s*[\d.]+)`, () => 'If this goes to Claude, remove it. The new models refuse `temperature`, `top_p` and `top_k`.'],
   [String.raw`role${V}["']assistant["'](?:"[^"\n]*"|'[^'\n]*'|\x60[^\x60]*\x60|[^{}"'\x60])*\}\s*,?\s*\]`, () => 'If this message is there for the model to continue, the request returns a 400. End with a user message.'],
   [String.raw`\bcomputer_20\d{6}\b`, () => `Use \`computer_toolset_20260801\` and change your loop as the [guide](${DOCS}agents-and-tools/tool-use/computer-use-tool#migrate-from-computer-20251124) says.`],
