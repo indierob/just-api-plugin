@@ -149,7 +149,7 @@ export function convertRequest(input, target) {
   // Room for the answer
   const max = body.max_tokens, thinksNow = !off && (silent || !from || kind === 'disabled' || kind === 'between_tools') && kind !== 'enabled', floor = haiku ? 2000 : tools.length ? 16000 : 2000;
   if (Number.isFinite(max) && !haiku && max > 128000) { body.max_tokens = 128000; changes.push(`\`max_tokens\` is now 128,000, the most that ${at} accepts, also in a batch.`); }
-  else if (Number.isFinite(max) && !off && (haiku ? max < floor : thinksNow && max < floor)) todo.push(`\`max_tokens\` is ${n(max)}. Thinking counts towards it, so the answer can be cut off or missing. Raise it${haiku ? '' : `, by about ${tools.length ? '16,000 for an agent' : '1,024 for a chat or a classifier and 16,000 for code and documents'}`}. You pay only for what the model writes.`);
+  else if (Number.isFinite(max) && !off && (haiku ? max < floor : thinksNow && max < floor)) todo.push(`\`max_tokens\` is ${n(max)}. Thinking counts towards it, so the answer can be [cut off or empty](https://just-api.ai/claude-empty-response). Raise it${haiku ? '' : `, by about ${tools.length ? '16,000 for an agent' : '1,024 for a chat or a classifier and 16,000 for code and documents'}`}. You pay only for what the model writes.`);
   else if (Number.isFinite(max) && (SHORT.test(from || '') || haiku)) notes.push('The same text counts as about 30% more tokens, so check that `max_tokens` still has room.');
 
   const prompt = words(body.system) + '\n' + messages.filter(m => m?.role === 'user').map(m => words(m.content)).join('\n');
@@ -162,12 +162,13 @@ export function convertRequest(input, target) {
 
 // The same rules for a piece of code. It is searched line by line and not changed.
 const V = String.raw`["'\x60]?\s*(?:[:=]>?|=>|\()\s*`; // between a key and its value, in JSON, Python, JavaScript, Ruby, Go or PHP
-const RULES = [ // [pattern, what to do, only on the 5.6 models]
+const RULES = [ // [pattern, what to do, true: only on the 5.6 models, 'thinks': not where Haiku 5.5 has thinking switched off]
   [String.raw`budget_?tokens`, () => 'A thinking budget returns a 400. Use `"thinking": {"type": "adaptive"}` and set `output_config.effort`.'],
   [String.raw`thinking[\s\S]{0,60}?type${V}["']disabled["']`, at => `${at} always thinks. Remove \`thinking\` and set \`output_config.effort\` to \`low\`.`, true],
   [String.raw`["']between_tools["']`, () => 'Only Sonnet 5.5 accepts `between_tools`. Remove `thinking` and set `output_config.effort` to `low`.'],
   [String.raw`\btool_?choice[\s\S]{0,60}?type${V}["'](?:any|tool)["']`, at => `${at} refuses a forced tool. Use \`auto\`, [say in the system prompt](https://just-api.ai/claude-forced-tool-choice) when to call the tool, and handle an answer without a \`tool_use\` block.`, true],
   [String.raw`\b(?:temperature|top_?p|top_?k)(?:["']?\s*[:=](?![=\s]*(?:["'{=]|(?:number|float|int|integer|Optional|str|string|z\.)\b))|\(\s*[\d.]+)`, () => 'If this goes to Claude, remove it. The new models refuse `temperature`, `top_p` and `top_k`.'],
+  [String.raw`\bmax_?(?:output_?)?tokens${V}(?:1_?\d{3}|\d{1,3})(?![\d_.])`, () => 'If this goes to Claude, set it to 16000 and check for `stop_reason: "max_tokens"`. The new models think first, and thinking counts towards the limit, so the answer can be [cut off or empty](https://just-api.ai/claude-empty-response). You pay only for what the model writes.', 'thinks'],
   [String.raw`role${V}["']assistant["'](?:"[^"\n]*"|'[^'\n]*'|\x60[^\x60]*\x60|[^{}"'\x60])*\}\s*,?\s*\]`, () => 'If this message is there for the model to continue, the request returns a 400. End with a user message.'],
   [String.raw`\bcomputer_20\d{6}\b`, () => `Use \`computer_toolset_20260801\` and change your loop as the [guide](${DOCS}agents-and-tools/tool-use/computer-use-tool#migrate-from-computer-20251124) says.`],
   [String.raw`\btext_editor_202(?:4|501|504)\d+\b`, () => 'Use `text_editor_20250728` with the name `str_replace_based_edit_tool`. It has no `undo_edit` command.'],
@@ -187,7 +188,7 @@ export function scanCode(text, target) {
     const x = newId(m[0], to), e = ended(name, m[0]); found.push({ line: line(m.index), kind: e ? 'ended' : 'newer', found: m[0], ...(x.id && { use: x.id }), do: [x.id && `Use \`${x.id}\`.`, x.ask, e].filter(Boolean).join(' ') });
   }
   const strict = tos.find(t => t !== 'claude-haiku-5-5');
-  for (const [re, say, only] of RULES) { if (only && !strict) continue; for (const m of src.matchAll(new RegExp(re, 'gi'))) found.push({ line: line(m.index), kind: 'setting', found: m[0].replace(/\s+/g, ' ').slice(0, 80), do: say(TARGETS[strict || tos[0]]) }); }
+  for (const [re, say, only] of RULES) { if (only === true && !strict || only === 'thinks' && !strict && new RegExp(String.raw`type${V}["']disabled["']`).test(src)) continue; for (const m of src.matchAll(new RegExp(re, 'gi'))) found.push({ line: line(m.index), kind: 'setting', found: m[0].replace(/\s+/g, ' ').slice(0, 80), do: say(TARGETS[strict || tos[0]]) }); }
   const seen = new Set();
   return { to: tos, ids: ids.length, found: found.sort((a, b) => a.line - b.line).filter(f => { const k = f.line + f.do; return !seen.has(k) && seen.add(k); }) };
 }

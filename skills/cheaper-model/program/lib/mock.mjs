@@ -87,7 +87,7 @@ export function remarks(b) {
   if (/^(opus|sonnet)-5-[56]$|^haiku-5-5$/.test(nameOf(b.model) || '') && b.thinking?.type !== 'disabled') {
     if (messages.slice(from + 1).some(m => m?.role === 'assistant' && called(list(m.content)) && !list(m.content).some(isThinking))) out.push('A tool call goes back without its thinking block. The model carries on without the reasoning behind the call. Anthropic asks for every thinking block of the turn: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/blocks');
     const gone = drops(b) ? unfit(b).length : 0; if (gone) out.push(`The system prompt, a tool or an earlier message is not what it was before. The request sets drop_block, so there is no error, but Claude loses the reasoning of ${gone} earlier answer${s(gone)}. To see what changed, use --log and just-api compare.`);
-    if (b.max_tokens > 0 && b.max_tokens < 16000 && b.tools?.length) out.push(`max_tokens is ${b.max_tokens.toLocaleString('en')}. Thinking counts towards it, so an answer can be cut off. You pay only for what the model writes.`);
+    if (b.max_tokens > 0 && b.max_tokens < (b.tools?.length ? 16000 : 2000)) out.push(`max_tokens is ${b.max_tokens.toLocaleString('en')}. Thinking counts towards it, so an answer can be cut off or empty: https://just-api.ai/claude-empty-response. You pay only for what the model writes.`);
   }
   out.push(...schemas(b).notes);
   if (b.output_format) out.push('output_format is the old name. Use output_config.format, then the beta header can go too.');
