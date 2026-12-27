@@ -24,6 +24,15 @@ export function nameOf(id) { // 'us.anthropic.claude-opus-4-5-20251101-v1:0' -> 
   const s = String(id ?? ''), old = /claude-3(?:[-.](\d))?-(opus|sonnet|haiku)/.exec(s), m = /(fable|mythos|opus|sonnet|haiku)-(\d+)(?:[-.](\d{1,2})(?!\d))?/.exec(s);
   return old ? `${old[2]}-3${old[1] ? '-' + old[1] : ''}` : m ? `${m[1]}-${m[2]}${+m[3] ? '-' + m[3] : ''}` : null; // claude-opus-4-0 is Opus 4
 }
+// Which sampling settings a request may hold, in the words of the API: https://just-api.ai/claude-temperature-deprecated
+export function samplingFaults(body, version = '2023-06-01') {
+  const set = ['temperature', 'top_p', 'top_k'].filter(k => body[k] !== undefined && body[k] !== null), name = nameOf(body.model), v = name?.match(/\d+/g).map(Number);
+  if (!v) return []; if (version >= '2026-10-21') return set.map(k => `${k}: Extra inputs are not permitted`);
+  const fixed = v[0] > 4 || (v[0] === 4 && v[1] >= 7), late = v[0] > 4 || (v[0] === 4 && v[1] >= 5), gone = fixed ? set.filter(k => k === 'top_k' || body[k] !== (k === 'top_p' ? 0.99 : 1)) : [];
+  if (gone.length) return [`\`${gone[0]}\` is deprecated for this model.`];
+  if (late && body.temperature != null && body.top_p != null) return ['`temperature` and `top_p` cannot both be specified for this model. Please use only one.'];
+  return !fixed && body.temperature != null && body.temperature !== 1 && ['enabled', 'adaptive'].includes(body.thinking?.type) ? ['`temperature` may only be set to 1 when thinking is enabled or in adaptive mode.'] : [];
+}
 export const newestOf = id => ({ opus: 'claude-opus-5-6', sonnet: 'claude-sonnet-5-6', haiku: 'claude-haiku-5-5' })[(nameOf(id) || '').split('-')[0]] || null;
 function newId(id, to) { // { id, ask } where ask is what a person has to look up
   if (GATEWAY.test(id)) return { ask: `The ID \`${id}\` belongs to a gateway. Look up its name for ${TARGETS[to]}.` };
