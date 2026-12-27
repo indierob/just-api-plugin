@@ -85,6 +85,16 @@ The models can only read files, and only in their copy. None of your code runs. 
 
 A model decides which bugs count and which remarks name them, so read the remarks before you rely on a number. In 351 cases where we had read the remarks ourselves, the second step agreed with us 346 times.
 
+## Move your code to the current models
+
+```
+just-api migrate
+```
+
+It reads the project in the current folder, or in the folder you name, and lists the lines that Opus 5.6, Sonnet 5.6 or Haiku 5.5 refuse: a thinking budget, a forced tool, `temperature`, an answer to be continued, old computer and editor tools. It also finds model IDs that are switched off or have a date. It changes nothing, calls no model and sends nothing. Free without a limit.
+
+Each model ID is compared with the newest model of its family. `--to claude-haiku-5-5` checks everything against one model, and `--json` prints the list as data. The search goes by patterns, so some hits are harmless, and a value that your code puts together elsewhere stays unseen. In a git repository, ignored files are left out.
+
 ## See what Claude Code cost you
 
 ```
