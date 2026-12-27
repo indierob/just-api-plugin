@@ -95,6 +95,15 @@ It reads the project in the current folder, or in the folder you name, and lists
 
 Each model ID is compared with the newest model of its family. `--to claude-haiku-5-5` checks everything against one model, and `--json` prints the list as data. The search goes by patterns, so some hits are harmless, and a value that your code puts together elsewhere stays unseen. In a git repository, ignored files are left out.
 
+## What does this error 400 mean?
+
+```
+just-api explain "messages.3: `tool_use` ids were found without `tool_result` blocks"
+just-api explain request.json --write fixed.json
+```
+
+It knows more than 50 messages of the Claude API and says the cause, the place and what to change. With a log it finds the errors in it. With the request itself, saved as JSON, it checks every rule at once, while the API names only the first fault, and writes the request put right. It is free, calls no model and sends nothing. The same in a browser: https://just-api.ai/claude-api-error-400
+
 ## Test your program with the new models, without Claude
 
 ```

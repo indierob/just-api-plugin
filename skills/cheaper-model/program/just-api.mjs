@@ -16,6 +16,7 @@ import { commits } from './lib/commits.mjs';
 import { improve } from './lib/improve.mjs';
 import { migrate } from './lib/migrate.mjs';
 import { history } from './lib/conversation.mjs';
+import { explain } from './lib/explain.mjs';
 import { schema } from './lib/schema.mjs';
 import { compareLog } from './lib/compare.mjs';
 import { mock } from './lib/mock.mjs';
@@ -59,6 +60,9 @@ const HELP = `Just API ${VERSION}
                                     tests every request for that model  --call <tool>  --log requests.jsonl  --port 8787
        --stop refusal               ends answers early, also max_tokens or schema_enforcement_failed, and says whether
                                     your program used the tool call of such an answer
+  just-api explain "<message>"      what an error 400 of the Claude API means and what to change. With a file it reads a log, or
+                                    a whole request: every fault in it, and the request put right. Calls no model, sends
+                                    nothing.  --write fixed.json  --json
   just-api schema schema.json       what the Claude API refuses in a JSON schema for structured outputs or a strict tool,
                                     and the schema put right. Also reads a whole request. Calls no model, sends nothing
        --model claude-haiku-5-5  --write fixed.json  --json
@@ -507,6 +511,7 @@ else if (command === 'spend') await spend({ fail, flag });
 else if (command === 'compare') compareLog({ files: plain, json: argv.includes('--json'), fail });
 else if (command === 'mock') mock({ argv: argv.slice(1), flag, fail });
 else if (command === 'schema') schema({ argv: argv.slice(1), flag, fail });
+else if (command === 'explain') explain({ argv: argv.slice(1), flag, fail });
 else if (command === 'history') history({ argv: argv.slice(1), flag, fail });
 else if (command === 'migrate') migrate({ dir: plain[0], to: flag('to'), json: argv.includes('--json'), fail });
 else if (command === 'accept') cmdAccept(file);
