@@ -95,6 +95,16 @@ It reads the project in the current folder, or in the folder you name, and lists
 
 Each model ID is compared with the newest model of its family. `--to claude-haiku-5-5` checks everything against one model, and `--json` prints the list as data. The search goes by patterns, so some hits are harmless, and a value that your code puts together elsewhere stays unseen. In a git repository, ignored files are left out.
 
+## Find out why the prompt cache misses
+
+```
+just-api compare requests.jsonl
+```
+
+It reads the requests that your code sent, one JSON body per line or in a list, and compares each one with the request before it in the same conversation. It names every change to what was sent before, what a miss of the prompt cache costs, and the changes after which Claude refuses a thinking block with "The block is bound to a different conversation". Each change comes with what to send instead. The file may also hold the answers. For two files, name both: `just-api compare first.json second.json`. `--json` prints everything as data.
+
+It calls no model and sends nothing. Free without a limit. It works from Anthropic's rules, read on 27 December 2026. Token numbers are estimates, and the time between two requests is not in the file.
+
 ## See what Claude Code cost you
 
 ```

@@ -15,6 +15,7 @@ import { bugs } from './lib/bugs.mjs';
 import { commits } from './lib/commits.mjs';
 import { improve } from './lib/improve.mjs';
 import { migrate } from './lib/migrate.mjs';
+import { compareLog } from './lib/compare.mjs';
 import { html } from './lib/report.mjs';
 import { spend } from './lib/spend.mjs';
 
@@ -47,6 +48,9 @@ const HELP = `Just API ${VERSION}
   just-api migrate [folder]         the lines of your project that Opus 5.6, Sonnet 5.6 or Haiku 5.5 refuse, and models
                                     that are switched off. Changes nothing, calls no model, sends nothing.
        --to claude-haiku-5-5  --json
+  just-api compare <log>            the requests your code sent, each against the one before: why Claude's prompt cache
+                                    misses, and which change ends in "bound to a different conversation". Calls no
+                                    model, sends nothing. Also: just-api compare first.json second.json  --json
   just-api report [test.json]       judge the last runs again after you corrected the test file. Costs nothing
   just-api accept [test.json]       save the outcomes of the last run as the right ones
   just-api check <document>         free check: lists that hide missing rows. Calls no model
@@ -486,6 +490,7 @@ else if (command === 'improve') await improve(file, { VERSION, choose, claude, d
 else if (command === 'commits') await commits({ VERSION, FREE, choose, fail, flag, licensed, needs });
 else if (command === 'bugs') await bugs({ VERSION, FREE, choose, claude, fail, flag, licensed, needs });
 else if (command === 'spend') await spend({ fail, flag });
+else if (command === 'compare') compareLog({ files: plain, json: argv.includes('--json'), fail });
 else if (command === 'migrate') migrate({ dir: plain[0], to: flag('to'), json: argv.includes('--json'), fail });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);
