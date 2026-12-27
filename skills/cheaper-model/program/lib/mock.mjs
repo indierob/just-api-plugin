@@ -7,8 +7,9 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { faults } from './fix.js';
-import { cleanSchema, convertRequest, ENDS, nameOf, TARGETS } from './move.js';
+import { convertRequest, ENDS, nameOf, TARGETS } from './move.js';
 import { textBefore } from './prefix.js';
+import { outputFaults, overLimit } from './structured.js';
 
 const text = t => t.replace(/\[([^\]]+)\]\((https:[^)]+)\)/g, '$1 ($2)').replace(/`/g, ''), s = n => (n === 1 ? '' : 's');
 const isObject = x => x && typeof x === 'object' && !Array.isArray(x), hash = x => createHash('sha256').update(x).digest('hex').slice(0, 32);
@@ -37,6 +38,23 @@ function badTools(tools) {
   return out;
 }
 
+// Schemas of strict tools and JSON outputs, see https://just-api.ai/claude-structured-output-errors
+const NARROW = /output_config\.format\.|output_format\.schema|\(at .*\)$|^Too many strict|^Schemas contains/;
+function schemas(b) {
+  const out = [], notes = [], sum = { tools: 0, optional: 0, unions: 0 }; let later = true;
+  const look = (at, schema) => {
+    const r = outputFaults(schema, { model: b.model }), place = x => (x.at === 'the schema' ? '' : ` (at ${x.at})`); later = r.later; sum.optional += r.optional; sum.unions += r.unions;
+    r.refused.slice(0, 4).forEach(x => out.push(`${at}: ${x.message}${place(x)}`)); if (r.refused.length > 4) out.push(`${at}: and ${r.refused.length - 4} more (at other places)`);
+    for (const x of r.notes) if (/refers to itself|only return \{\}/.test(x.text)) notes.push(`${at}${x.at === 'the schema' ? '' : `.${x.at}`}: ${x.text} https://just-api.ai/claude-structured-output-errors`);
+  };
+  (Array.isArray(b.tools) ? b.tools : []).forEach((t, i) => { if (t?.strict && own(t) && isObject(t.input_schema)) { sum.tools++; look(`tools.${i}.custom`, t.input_schema); } });
+  for (const [name, f] of [['output_config.format', b.output_config?.format], ['output_format', b.output_format]]) if (isObject(f)) {
+    for (const k of Object.keys(f)) if (!['type', 'schema'].includes(k)) out.push(`${name}.${k}: Extra inputs are not permitted`);
+    if (f.schema !== undefined) look(`${name}.schema`, f.schema);
+  }
+  return { refused: [...out, ...(later ? [] : overLimit(sum))], notes };
+}
+
 // What the model in the request answers with a 400 or a 404. Each entry: { status, message }, in the words of the API where the documentation gives them.
 export function refusals(b, { version = '2023-06-01', beta = '' } = {}) {
   const out = [], no = (message, status = 400) => out.push({ status, message }), name = nameOf(b.model), id = `claude-${name}`, haiku = id === 'claude-haiku-5-5';
@@ -44,6 +62,7 @@ export function refusals(b, { version = '2023-06-01', beta = '' } = {}) {
   if (!(b.max_tokens > 0)) no('max_tokens: Field required');
   if (ENDS[name] && Date.parse(ENDS[name]) < Date.now()) no(`model: ${b.model}`, 404);
   for (const m of badTools(Array.isArray(b.tools) ? b.tools : [])) no(m);
+  for (const m of schemas(b).refused) no(m);
   if (!TARGETS[id]) return out;
   const kind = b.thinking?.type, effort = b.output_config?.effort;
   if (kind === 'enabled') no('thinking.type: "enabled" is not supported for this model. Use "adaptive".');
@@ -54,12 +73,6 @@ export function refusals(b, { version = '2023-06-01', beta = '' } = {}) {
   const messages = Array.isArray(b.messages) ? b.messages : [], last = messages.at(-1);
   if (last?.role === 'assistant' && !called(list(last.content))) no(isThinking(list(last.content).at(-1) || {}) ? 'messages: The request ends with a thinking block.' : 'This model does not support assistant message prefill. The conversation must end with a user message.');
   if (b.output_format && !/structured-outputs-2025-11-13/.test(beta)) no('output_format: Extra inputs are not permitted');
-  if (!haiku) {
-    const gone = new Set();
-    for (const t of Array.isArray(b.tools) ? b.tools : []) if (t?.strict && t.input_schema) cleanSchema(t.input_schema, gone);
-    for (const f of [b.output_config?.format, b.output_format]) if (f?.schema) cleanSchema(f.schema, gone);
-    if (gone.size) no(`Unsupported schema keyword${s(gone.size)}: ${[...gone].join(', ')}`);
-  }
   messages.forEach((m, i) => list(m?.content).filter(isThinking).forEach(x => {
     if (m.role !== 'assistant') return no(`messages.${i}: a thinking block belongs in an assistant message.`);
     if (x.cache_control) no(`messages.${i}: a thinking block cannot have cache_control.`);
@@ -75,6 +88,7 @@ export function remarks(b) {
     const gone = drops(b) ? unfit(b).length : 0; if (gone) out.push(`The system prompt, a tool or an earlier message is not what it was before. The request sets drop_block, so there is no error, but Claude loses the reasoning of ${gone} earlier answer${s(gone)}. To see what changed, use --log and just-api compare.`);
     if (b.max_tokens > 0 && b.max_tokens < 16000 && b.tools?.length) out.push(`max_tokens is ${b.max_tokens.toLocaleString('en')}. Thinking counts towards it, so an answer can be cut off. You pay only for what the model writes.`);
   }
+  out.push(...schemas(b).notes);
   if (b.output_format) out.push('output_format is the old name. Use output_config.format, then the beta header can go too.');
   return out;
 }
@@ -173,6 +187,8 @@ export function mock({ argv, flag, fail, log = console.log }) {
       const fresh = advice(r.body).filter(once); if (fresh.length) say(`     What has to change:\n${fresh.map(a => `     - ${a}`).join('\n')}`);
       const bound = 'The system prompt, a tool or an earlier message is not what it was before. To see which: run this again with --log requests.jsonl, then just-api compare requests.jsonl. If a library cuts old messages: https://just-api.ai/claude-agent-long-conversations';
       const unfitTools = 'A tool in this request has a form that the Claude API refuses. Which one, why and how to repair it: https://just-api.ai/claude-tool-schema-errors. What your agent library does with such a tool: https://just-api.ai/mcp-tools-agent-libraries';
+      const narrow = 'Structured outputs take only a part of JSON Schema. The rule behind each message, and your schema put right: https://just-api.ai/claude-structured-output-errors, or here: just-api schema schema.json';
+      if (r.refused.some(x => NARROW.test(x.message)) && once(narrow)) say(`     ${narrow}`);
       if (r.refused.some(x => UNFIT.test(x.message)) && once(unfitTools)) say(`     ${unfitTools}`);
       if (r.refused.some(x => /different conversation/.test(x.message)) && once(bound)) say(`     ${bound}`);
     }

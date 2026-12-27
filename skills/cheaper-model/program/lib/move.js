@@ -40,7 +40,9 @@ function ended(name, was) {
 }
 
 // Strict tools and JSON outputs on the 5.6 models refuse keywords that are not part of JSON Schema.
-const KNOWN = new Set('type enum const properties required additionalProperties items prefixItems anyOf allOf oneOf not if then else $ref $defs definitions $id $schema $anchor $comment title description default examples deprecated readOnly writeOnly format contentMediaType contentEncoding contentSchema pattern minLength maxLength minimum maximum exclusiveMinimum exclusiveMaximum multipleOf minItems maxItems uniqueItems contains minContains maxContains minProperties maxProperties patternProperties propertyNames dependentRequired dependentSchemas dependencies unevaluatedItems unevaluatedProperties additionalItems'.split(' '));
+export const KNOWN = new Set('type enum const properties required additionalProperties items prefixItems anyOf allOf oneOf not if then else $ref $defs definitions $id $schema $anchor $comment title description default examples deprecated readOnly writeOnly format contentMediaType contentEncoding contentSchema pattern minLength maxLength minimum maximum exclusiveMinimum exclusiveMaximum multipleOf minItems maxItems uniqueItems contains minContains maxContains minProperties maxProperties patternProperties propertyNames dependentRequired dependentSchemas dependencies unevaluatedItems unevaluatedProperties additionalItems'.split(' '));
+// These are refused only on an object, or next to anyOf or $ref. Elsewhere the API takes them and does not enforce them.
+export const SOFT = new Set('example ge gt le lt multiple_of max_digits decimal_places'.split(' '));
 const MAPS = ['properties', '$defs', 'definitions', 'patternProperties', 'dependentSchemas'], LISTS = ['anyOf', 'allOf', 'oneOf', 'prefixItems'], ONE = ['items', 'additionalProperties', 'not', 'if', 'then', 'else', 'contains', 'propertyNames', 'unevaluatedItems', 'unevaluatedProperties'];
 export function cleanSchema(schema, gone = new Set()) {
   if (!isObject(schema)) return schema;

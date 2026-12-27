@@ -15,6 +15,7 @@ import { bugs } from './lib/bugs.mjs';
 import { commits } from './lib/commits.mjs';
 import { improve } from './lib/improve.mjs';
 import { migrate } from './lib/migrate.mjs';
+import { schema } from './lib/schema.mjs';
 import { compareLog } from './lib/compare.mjs';
 import { mock } from './lib/mock.mjs';
 import { html } from './lib/report.mjs';
@@ -57,6 +58,9 @@ const HELP = `Just API ${VERSION}
                                     tests every request for that model  --call <tool>  --log requests.jsonl  --port 8787
        --stop refusal               ends answers early, also max_tokens or schema_enforcement_failed, and says whether
                                     your program used the tool call of such an answer
+  just-api schema schema.json       what the Claude API refuses in a JSON schema for structured outputs or a strict tool,
+                                    and the schema put right. Also reads a whole request. Calls no model, sends nothing
+       --model claude-haiku-5-5  --write fixed.json  --json
   just-api report [test.json]       judge the last runs again after you corrected the test file. Costs nothing
   just-api accept [test.json]       save the outcomes of the last run as the right ones
   just-api check <document>         free check: lists that hide missing rows. Calls no model
@@ -498,6 +502,7 @@ else if (command === 'bugs') await bugs({ VERSION, FREE, choose, claude, fail, f
 else if (command === 'spend') await spend({ fail, flag });
 else if (command === 'compare') compareLog({ files: plain, json: argv.includes('--json'), fail });
 else if (command === 'mock') mock({ argv: argv.slice(1), flag, fail });
+else if (command === 'schema') schema({ argv: argv.slice(1), flag, fail });
 else if (command === 'migrate') migrate({ dir: plain[0], to: flag('to'), json: argv.includes('--json'), fail });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);
