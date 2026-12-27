@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { faults } from './fix.js';
+import { historyFaults } from './history.js';
 import { convertRequest, ENDS, nameOf, TARGETS } from './move.js';
 import { textBefore } from './prefix.js';
 import { outputFaults, overLimit } from './structured.js';
@@ -63,6 +64,7 @@ export function refusals(b, { version = '2023-06-01', beta = '' } = {}) {
   if (ENDS[name] && Date.parse(ENDS[name]) < Date.now()) no(`model: ${b.model}`, 404);
   for (const m of badTools(Array.isArray(b.tools) ? b.tools : [])) no(m);
   for (const m of schemas(b).refused) no(m);
+  if (b.messages?.length) for (const f of historyFaults(b.messages, { model: b.model })) if (!['end', 'system'].includes(f.code)) no(f.message);
   if (!TARGETS[id]) return out;
   const kind = b.thinking?.type, effort = b.output_config?.effort;
   if (kind === 'enabled') no('thinking.type: "enabled" is not supported for this model. Use "adaptive".');
@@ -71,7 +73,7 @@ export function refusals(b, { version = '2023-06-01', beta = '' } = {}) {
   const set = ['temperature', 'top_p', 'top_k'].filter(k => b[k] !== undefined && b[k] !== null);
   if (set.length && (version >= '2026-10-21' || set.includes('top_k') || set.length > 1 || (set[0] === 'temperature' ? b.temperature !== 1 : b.top_p !== 0.99))) no(`${set.map(k => `${k}: ${b[k]}`).join(', ')} is not supported for this model.`);
   const messages = Array.isArray(b.messages) ? b.messages : [], last = messages.at(-1);
-  if (last?.role === 'assistant' && !called(list(last.content))) no(isThinking(list(last.content).at(-1) || {}) ? 'messages: The request ends with a thinking block.' : 'This model does not support assistant message prefill. The conversation must end with a user message.');
+  if (last?.role === 'assistant' && !called(list(last.content)) && !isThinking(list(last.content).at(-1) || {})) no('This model does not support assistant message prefill. The conversation must end with a user message.');
   if (b.output_format && !/structured-outputs-2025-11-13/.test(beta)) no('output_format: Extra inputs are not permitted');
   messages.forEach((m, i) => list(m?.content).filter(isThinking).forEach(x => {
     if (m.role !== 'assistant') return no(`messages.${i}: a thinking block belongs in an assistant message.`);
@@ -188,6 +190,8 @@ export function mock({ argv, flag, fail, log = console.log }) {
       const bound = 'The system prompt, a tool or an earlier message is not what it was before. To see which: run this again with --log requests.jsonl, then just-api compare requests.jsonl. If a library cuts old messages: https://just-api.ai/claude-agent-long-conversations';
       const unfitTools = 'A tool in this request has a form that the Claude API refuses. Which one, why and how to repair it: https://just-api.ai/claude-tool-schema-errors. What your agent library does with such a tool: https://just-api.ai/mcp-tools-agent-libraries';
       const narrow = 'Structured outputs take only a part of JSON Schema. The rule behind each message, and your schema put right: https://just-api.ai/claude-structured-output-errors, or here: just-api schema schema.json';
+      const broken = 'The conversation itself is broken, so every later request fails too. What each message means, and the conversation put right: https://just-api.ai/claude-tool-use-without-tool-result, or here: just-api history conversation.json';
+      if (r.refused.some(x => /^messages[.:]/.test(x.message) && /tool_use|tool_result|content/.test(x.message) && !/different conversation/.test(x.message)) && once(broken)) say(`     ${broken}`);
       if (r.refused.some(x => NARROW.test(x.message)) && once(narrow)) say(`     ${narrow}`);
       if (r.refused.some(x => UNFIT.test(x.message)) && once(unfitTools)) say(`     ${unfitTools}`);
       if (r.refused.some(x => /different conversation/.test(x.message)) && once(bound)) say(`     ${bound}`);

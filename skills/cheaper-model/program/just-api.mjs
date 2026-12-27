@@ -15,6 +15,7 @@ import { bugs } from './lib/bugs.mjs';
 import { commits } from './lib/commits.mjs';
 import { improve } from './lib/improve.mjs';
 import { migrate } from './lib/migrate.mjs';
+import { history } from './lib/conversation.mjs';
 import { schema } from './lib/schema.mjs';
 import { compareLog } from './lib/compare.mjs';
 import { mock } from './lib/mock.mjs';
@@ -61,6 +62,9 @@ const HELP = `Just API ${VERSION}
   just-api schema schema.json       what the Claude API refuses in a JSON schema for structured outputs or a strict tool,
                                     and the schema put right. Also reads a whole request. Calls no model, sends nothing
        --model claude-haiku-5-5  --write fixed.json  --json
+  just-api history conversation.json  why the Claude API refuses a conversation ("tool_use ids were found without tool_result
+                                    blocks", "unexpected tool_use_id"), and the messages put right. Also reads a log of
+                                    requests. Calls no model, sends nothing.  --write fixed.json  --json
   just-api report [test.json]       judge the last runs again after you corrected the test file. Costs nothing
   just-api accept [test.json]       save the outcomes of the last run as the right ones
   just-api check <document>         free check: lists that hide missing rows. Calls no model
@@ -503,6 +507,7 @@ else if (command === 'spend') await spend({ fail, flag });
 else if (command === 'compare') compareLog({ files: plain, json: argv.includes('--json'), fail });
 else if (command === 'mock') mock({ argv: argv.slice(1), flag, fail });
 else if (command === 'schema') schema({ argv: argv.slice(1), flag, fail });
+else if (command === 'history') history({ argv: argv.slice(1), flag, fail });
 else if (command === 'migrate') migrate({ dir: plain[0], to: flag('to'), json: argv.includes('--json'), fail });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);
