@@ -12,20 +12,21 @@ const SHORT = /^(opus-4(-[1-6])?|sonnet-4(-\d)?|haiku-4-5|\w+-3(-\d)?)$/; // The
 const HIGH = /^(opus-(4-[5-8]|5)|sonnet-(4-6|5|5-5))$/; // These run at effort high when a request does not set one.
 const FALLBACKS = { 'claude-opus-5-6': ['claude-opus-5-5', 'claude-opus-5', 'claude-opus-4-8'], 'claude-sonnet-5-6': ['claude-sonnet-5-5', 'claude-sonnet-5'], 'claude-haiku-5-5': [] };
 const OLD_BETAS = /^(context-1m-|interleaved-thinking-|output-128k-|token-efficient-tools-|effort-2025|structured-outputs-2025|computer-use-)/;
-const ID = String.raw`(?:(?:[a-z][a-z-]{1,13}\.)?anthropic[./])?claude-(?:3(?:-\d)?-(?:opus|sonnet|haiku)|(?:fable|mythos|opus|sonnet|haiku)-\d+(?:[-.]\d{1,2}(?!\d))?)(?:[-@]\d{8})?(?:-latest)?(?:-v\d(?::\d)?)?`;
+const ID = String.raw`(?:(?:[a-z][a-z-]{1,13}\.)?anthropic[./])?claude-(?:3(?:[-.]\d)?-(?:opus|sonnet|haiku)|(?:fable|mythos|opus|sonnet|haiku)-\d+(?:[-.]\d{1,2}(?!\d))?)(?:[-@]\d{8})?(?:-latest)?(?:-v\d(?::\d)?)?`;
 
+const GATEWAY = /anthropic\/|claude-3\.\d|-\d+\.\d{1,2}(?!\d)/; // Anthropic writes 4-5, gateways such as OpenRouter write 4.5 or put anthropic/ in front
 const isObject = x => x && typeof x === 'object' && !Array.isArray(x);
 const words = x => (typeof x === 'string' ? x : Array.isArray(x) ? x.map(b => (typeof b === 'string' ? b : b?.type === 'text' ? b.text || '' : '')).join('\n') : '');
 const n = x => x.toLocaleString('en');
 const code = a => a.map(k => `\`${k}\``).join(' and ');
 
 export function nameOf(id) { // 'us.anthropic.claude-opus-4-5-20251101-v1:0' -> 'opus-4-5'
-  const s = String(id ?? ''), old = /claude-3(?:-(\d))?-(opus|sonnet|haiku)/.exec(s), m = /(fable|mythos|opus|sonnet|haiku)-(\d+)(?:[-.](\d{1,2})(?!\d))?/.exec(s);
+  const s = String(id ?? ''), old = /claude-3(?:[-.](\d))?-(opus|sonnet|haiku)/.exec(s), m = /(fable|mythos|opus|sonnet|haiku)-(\d+)(?:[-.](\d{1,2})(?!\d))?/.exec(s);
   return old ? `${old[2]}-3${old[1] ? '-' + old[1] : ''}` : m ? `${m[1]}-${m[2]}${+m[3] ? '-' + m[3] : ''}` : null; // claude-opus-4-0 is Opus 4
 }
 export const newestOf = id => ({ opus: 'claude-opus-5-6', sonnet: 'claude-sonnet-5-6', haiku: 'claude-haiku-5-5' })[(nameOf(id) || '').split('-')[0]] || null;
 function newId(id, to) { // { id, ask } where ask is what a person has to look up
-  if (/anthropic\//.test(id)) return { ask: `The ID \`${id}\` belongs to a gateway. Look up its name for ${TARGETS[to]}.` };
+  if (GATEWAY.test(id)) return { ask: `The ID \`${id}\` belongs to a gateway. Look up its name for ${TARGETS[to]}.` };
   const region = /^([a-z][a-z-]{1,13})\.anthropic\./.exec(id)?.[1];
   if (region) return { id: `${region}.anthropic.${to}`, ...(region !== 'global' && !/haiku/.test(to) && { ask: `Check that Amazon Bedrock offers ${TARGETS[to]} with the prefix \`${region}\`. The prefix \`global\` works, and may process requests in any region.` }) };
   if (/^anthropic\./.test(id)) return /haiku/.test(to) ? { id: `anthropic.${to}` } : { id: `global.anthropic.${to}`, ask: 'On Amazon Bedrock the ID now starts with `global`, so AWS may process requests in any region. For one geography, look up its prefix.' };
@@ -34,7 +35,8 @@ function newId(id, to) { // { id, ask } where ask is what a person has to look u
 const verb = date => (Date.parse(date) > Date.now() ? 'switches' : 'switched');
 function ended(name, was) {
   if (/(^|\.)anthropic\./.test(was)) return BEDROCK[name] ? `Amazon Bedrock ${verb(BEDROCK[name])} \`${was}\` off on ${BEDROCK[name]}.` : null;
-  const day = ENDS[name]; return day ? `Anthropic ${verb(day)} \`${was}\` off on ${day}.${verb(day) === 'switched' ? ' The Claude API answers it with a 404.' : ''}` : null;
+  const day = ENDS[name]; if (day && GATEWAY.test(was)) return `Anthropic ${verb(day)} this model off on ${day}. Ask the gateway whether it still answers.`;
+  return day ? `Anthropic ${verb(day)} \`${was}\` off on ${day}.${verb(day) === 'switched' ? ' The Claude API answers it with a 404.' : ''}` : null;
 }
 
 // Strict tools and JSON outputs on the 5.6 models refuse keywords that are not part of JSON Schema.
