@@ -532,10 +532,10 @@ function proof(file, source) {
 
 const file = plain[0] || 'just-api.json';
 // "just-api bugs --help" and "just-api help bugs" print the lines about that command. What follows "--" belongs to the user's own program.
-const asked = command === 'help' ? plain[0] : argv.slice(1, argv.includes('--') ? argv.indexOf('--') : undefined).some(a => a === '--help' || a === '-h') && command;
-const about = asked && HELP.split(/\n(?=  just-api |\n)/).filter(x => x.trim().split(/\s/)[1] === asked && x.startsWith('  just-api ')).join('\n');
+const asked = command === 'help' ? plain.find(a => a !== '-h') : argv.slice(1, argv.includes('--') ? argv.indexOf('--') : undefined).some(a => a === '--help' || a === '-h') && command;
+const topic = asked === 'licence' ? 'license' : asked, about = asked && HELP.split(/\n(?=  just-api |\n)/).filter(x => x.trim().split(/\s/)[1] === topic && x.startsWith('  just-api ')).join('\n');
 if (about) console.log(`${about}\n\nThe manual has more: https://just-api.ai/manual.txt`);
-else if (asked && asked !== 'help') { console.log(HELP); process.exit(asked === command ? 0 : 1); }
+else if (asked) { console.log(HELP); process.exit(asked === command ? 0 : 1); }
 else if (command === '__bridge') bridge();
 else if (command === 'run') await cmdRun(file);
 else if (command === 'demo') await cmdRun(join(HERE, 'example', 'just-api.json'), { runs: 3, demo: true });
