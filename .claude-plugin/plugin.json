@@ -1,6 +1,6 @@
 {
   "name": "just-api",
-  "version": "1.35.1",
+  "version": "1.35.2",
   "description": "Tests the AI agent in your project after each change, and finds out which of its tasks a cheaper Claude model can do",
   "author": {
     "name": "Just API",

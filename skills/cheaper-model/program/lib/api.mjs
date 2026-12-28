@@ -145,7 +145,8 @@ export function operations(source, rules = {}) {
 
 // ---------- validation ----------
 
-function invalid(doc, schema0, value, where = '') {
+// With `limits` it also refuses too few entries, too long a text and numbers outside the range, as a real API does when it writes. A list call may clamp such a value, so it is let through there.
+function invalid(doc, schema0, value, where = '', limits = false) {
   const schema = resolve(doc, schema0);
   if (!schema || !Object.keys(schema).length) return null;
   const m = merged(doc, schema), types = [].concat(m.type || []), described = Object.keys(m.properties).length;
@@ -153,16 +154,28 @@ function invalid(doc, schema0, value, where = '') {
   const is = { string: typeof value === 'string', integer: Number.isInteger(value), number: typeof value === 'number', boolean: typeof value === 'boolean', array: Array.isArray(value), object: typeof value === 'object' && !Array.isArray(value) };
   if (types.length && !types.some(t => is[t])) return `${where || 'body'} must be of type ${types.join(' or ')}`;
   if (m.enum && !m.enum.includes(value)) return `${where} must be one of ${m.enum.join(', ')}`;
+  if (limits) {
+    const name = where || 'body', few = (n, min, max, what) => (n < min ? `${name} must have at least ${min} ${what}${min === 1 ? '' : 's'}` : n > max ? `${name} must have at most ${max} ${what}${max === 1 ? '' : 's'}` : null);
+    const size = is.array ? few(value.length, m.minItems, m.maxItems, 'item') : is.string ? few([...value].length, m.minLength, m.maxLength, 'character') : null;
+    if (size) return size;
+    if (is.number) {
+      const over = m.exclusiveMinimum === true ? m.minimum : typeof m.exclusiveMinimum === 'number' ? m.exclusiveMinimum : undefined, under = m.exclusiveMaximum === true ? m.maximum : typeof m.exclusiveMaximum === 'number' ? m.exclusiveMaximum : undefined;
+      if (value <= over) return `${name} must be more than ${over}`;
+      if (value >= under) return `${name} must be less than ${under}`;
+      if (value < m.minimum) return `${name} must be at least ${m.minimum}`;
+      if (value > m.maximum) return `${name} must be at most ${m.maximum}`;
+    }
+  }
   if (is.object && (described || m.required.length)) {
     for (const k of m.required) if (value[k] === undefined) return `missing field: ${where ? where + '.' : ''}${k}`;
     for (const [k, v] of Object.entries(value)) {
       const p = m.properties[k];
       if (!p) { if (described && !m.additionalProperties) return `unknown field: ${where ? where + '.' : ''}${k}`; continue; }
-      const e = invalid(doc, p, v, (where ? where + '.' : '') + k);
+      const e = invalid(doc, p, v, (where ? where + '.' : '') + k, limits);
       if (e) return e;
     }
   }
-  if (is.array && m.items) for (const [i, v] of value.entries()) { const e = invalid(doc, m.items, v, `${where}[${i}]`); if (e) return e; }
+  if (is.array && m.items) for (const [i, v] of value.entries()) { const e = invalid(doc, m.items, v, `${where}[${i}]`, limits); if (e) return e; }
   return null;
 }
 
@@ -287,7 +300,7 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
 
   function perform(op, args, body) {
     const doc = Array.isArray(source) ? {} : source, input = op.tool ? args : body;
-    let bad = op.body && (op.write || op.tool) ? invalid(doc, op.body, input ?? {}) : null;
+    let bad = op.body && (op.write || op.tool) ? invalid(doc, op.body, input ?? {}, '', !!op.write) : null;
     if (!op.tool) for (const p of op.params) { if (p.required && (args[p.name] === undefined || args[p.name] === '')) bad ||= `missing parameter: ${p.name}`; if (args[p.name] !== undefined && p.schema?.enum && !p.schema.enum.map(String).includes(String(args[p.name]))) bad ||= `${p.name} must be one of ${p.schema.enum.join(', ')}`; }
     // A call repeated with the same idempotency key gets the first answer again and changes nothing. The same update sent twice counts once too.
     const k = onceKey(op), keyed = !!(k && input?.[k]), sent = !bad && op.write && (keyed ? op.id + ' ' + input[k] : op.kind === 'update' && !op.set ? op.id + ' ' + JSON.stringify([args, body]) : null), before = sent && done.get(sent);

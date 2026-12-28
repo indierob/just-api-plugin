@@ -286,6 +286,8 @@ Results go to `report.html`, `report.json` and `report-runs.json` next to the te
 
 `expected` is `{"writes": [{"call": "POST /refunds", "with": {"order_id": "ord_1", "amount": 995, "reason": "(text)"}}]}`, with an empty list when nothing should change, or `{"answer": "42"}`. The order of the writes does not matter. A call with `confirm: false` or `dry_run: true` is treated as a preview and changes nothing. So is a tool that an MCP server marks with `readOnlyHint`. `"(text)"` accepts any wording. Leave `expected` out, and the outcome most runs of the large model agree on is used. Check it in the report, then save it with `just-api accept`.
 
+The copy refuses a call as a strict API does: with a field that is missing or unknown, a value of the wrong type or outside its list, and, for calls that change something, a list with too few entries, a text that is too long or a number out of range. The agent sees the reason and can correct the call.
+
 Rules for a call:
 
 | Key | Meaning |
