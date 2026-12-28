@@ -42,6 +42,73 @@ Read every sentence before you use it. A reason that starts with "New rule" mean
 
 Options: `--rounds 3`, `--writer opus`, `--runs 5`, `--max-cost 5`. In our tests it used between $0.12 and $1.46 with Haiku 5.5, and up to $3.83 with Haiku 4.5.
 
+## Test every change
+
+An agent that worked last week can be broken by one line that somebody deletes from its instructions, by a new description of a tool, by a new model or by an update of a library. Nothing fails loudly. This command notices.
+
+```
+just-api test --save --model claude-haiku-5-5
+```
+
+Run this once, on a version that works, with the model your agent uses. Every task runs ten times. The result goes to `accepted.json`, together with a copy of the instructions, the tools and the tasks. Commit that file next to `just-api.json`. After each change:
+
+```
+just-api test
+```
+
+1. It compares the instructions, the tools, the model and the test with the version you accepted, and lists what is different. If nothing is, it stops there and costs nothing.
+2. It checks without a model whether the Claude API would refuse a tool, and whether the model is switched off.
+3. Every task runs five times. A task that goes right each time is done.
+4. A task that goes wrong runs ten more times, and so does the version you accepted. This way an agent that was never steady is not blamed on your change.
+5. If a task got worse and you changed several things, it takes back one change at a time and tells you which one did it.
+
+A task "got worse" when chance alone would give such a difference in fewer than 5 of 100 cases (Fisher's exact test, one side). By calculation, a task that always went right and now fails half the time is found in 97 of 100 tests, one that now fails in 3 of 10 runs in 75, and one that fails in 1 of 10 runs in only 6. More runs find more: `--runs 15`. A task that fails now and then in both versions is blamed on your change in about 3 of 100 tests at most.
+
+The exit code is 0 when no task got worse, 1 when one did or when Claude would refuse the new version, and 2 when the test could not run. `--strict` also gives 1 for a task that is unclear or not steady. The report is `test-report.md` and `test-report.json`. If the new behaviour is what you want, correct the outcomes in `just-api.json` and run `just-api test --save`. When nothing has changed since the last test, this uses the runs you already paid for.
+
+`--list` shows the changes and the number of runs, and calls no model. `--always` runs the tasks although nothing has changed, for example once a week.
+
+### Your own program as the agent
+
+By default Claude Code plays your agent with your instructions and tools. To test your real program, in any language, with any library and any model, give the command that starts it:
+
+```
+just-api test --save --agent "python agent.py"
+```
+
+For each run the program starts a copy of your API and tells your program where it is:
+
+| Environment variable | What it holds |
+| --- | --- |
+| `JUST_API_REQUEST` | The request of the task. It is also on standard input. |
+| `JUST_API_URL` | The address of the copy. With an OpenAPI document, your API answers there under its own paths. With a tool list, send the arguments of a call as JSON to `/tools/<name>`. |
+| `JUST_API_MCP_URL` | The same calls as an MCP server over HTTP. |
+
+Your program does the task and ends. What it prints last is its answer. If it ends with an error, the run counts as wrong, so a request that Claude refuses after an update is found too. If your program tells the model today's date, let the test set it, or the outcomes change with the calendar. The accepted version of your code is not there to run again, so the comparison is with the ten runs you saved. `--timeout 240` is the time for one run in seconds. The model runs are billed as always, by whoever your program calls.
+
+You can write `"model"` or `"agent"` into the test file and leave the option out.
+
+### In GitHub Actions
+
+```yaml
+on:
+  pull_request:
+    paths: [agent/**]
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: indierob/just-api-plugin@main
+        with:
+          test: agent/just-api.json
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          JUST_API_LICENSE: ${{ secrets.JUST_API_LICENSE }}
+```
+
+The report appears on the page of the run. `args` takes more options, for example `args: --max-cost 2`. To test your own program there, write `"agent": "python agent.py"` into the test file and set it up in a step before. Without a license the first two tasks run.
+
 ## Test the models on your own commits
 
 This is for the code you write with Claude Code, not for an agent with tools. Run it in a git repository:

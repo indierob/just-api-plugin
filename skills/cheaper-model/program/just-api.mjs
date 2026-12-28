@@ -21,6 +21,7 @@ import { explain } from './lib/explain.mjs';
 import { schema } from './lib/schema.mjs';
 import { compareLog } from './lib/compare.mjs';
 import { mock } from './lib/mock.mjs';
+import { regress } from './lib/regress.mjs';
 import { html } from './lib/report.mjs';
 import { spend } from './lib/spend.mjs';
 
@@ -38,6 +39,13 @@ const HELP = `Just API ${VERSION}
   just-api improve [test.json]      after a run: find the sentence that the small model was missing in your
                                     instructions or call descriptions, and test it, also on cases it has not seen
        --rounds 3  --writer sonnet  --runs 5  --max-cost 5
+  just-api test [test.json]         after a change of the model, the instructions, the tools or your code: does the agent still
+                                    do the right thing? Compares with the version you accepted, names the change that did it,
+                                    and ends with exit code 1 when a task got worse (2: the test could not run)
+       --save     accept this version. Writes accepted.json, commit it   --model claude-haiku-5-5
+       --agent "<command>"  test your own program, in any language and with any model, in place of Claude Code
+       --runs 5  --max-cost 5  --always (also when nothing has changed)  --strict  --list  --json
+       --lines    takes one line at a time out of the instructions, and says which lines no task protects
   just-api commits                  in a git repository: let both models make your last 10 commits again, and
                                     judge them with your own tests. Your files and your history stay as they are
        --test "npm test"  --count 10  --runs 1  --large sonnet  --small haiku  --max-cost 5
@@ -93,10 +101,11 @@ Without a license, a run covers the first 2 tasks of your test, 2 commits or 2 b
 const needs = l => 'need a license, $99 once: https://just-api.ai/runner' + (l.why ? '' : '\nOr take the limit away for 14 days, free and without an account: just-api trial');
 const FREE = 2, KEY_FILE = join(homedir(), '.just-api-license'), KEY = /^txn_[a-z0-9]{26}$/;
 
-const fail = m => { console.error(m); process.exit(1); };
 const argv = process.argv.slice(2), command = argv[0];
+// For `test`, 1 means that the agent got worse. So everything that keeps the test from running ends with 2.
+const fail = m => { console.error(m); process.exit(command === 'test' ? 2 : 1); };
 const flag = (name, otherwise) => { const i = argv.indexOf('--' + name); return i < 0 ? otherwise : argv[i + 1]; };
-const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && (!(all[i - 1] || '').startsWith('--') || /^--(json|docs|list)$/.test(all[i - 1]))); // --json, --docs and --list take no value.
+const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && (!(all[i - 1] || '').startsWith('--') || /^--(json|docs|list|save|always|strict|lines)$/.test(all[i - 1]))); // These take no value.
 
 async function read(where, base = process.cwd()) {
   let text;
@@ -190,7 +199,7 @@ async function loadTest(file) {
   // Found before the first run is paid for: a task without a kind gets it from its outcome, and the two must fit together.
   const tasks = t.tasks.map(x => ({ ...x, kind: x.kind || (x.expected && 'answer' in x.expected ? 'answer' : 'do') }));
   for (const x of tasks) if (x.expected && (x.kind === 'answer' ? !('answer' in x.expected) : !Array.isArray(x.expected.writes))) fail(`Task "${x.name}": a task of kind "${x.kind}" needs ${x.kind === 'answer' ? '"expected": { "answer": "…" }' : '"expected": { "writes": [ … ] }, or [] if nothing may change'}.`);
-  return { ...t, tasks, path, base, source, instructions, data: expand(t.data) };
+  return { ...t, tasks, path, base, source, instructions, raw: t.data, data: expand(t.data) };
 }
 
 // ---------- one run of one task ----------
@@ -347,15 +356,16 @@ async function cmdTrial() {
 // just-api.json writes report.html, any other test file writes <its name>-report.html, so that one test never overwrites another.
 const named = (path, f) => (basename(path) === 'just-api.json' ? '' : basename(path).replace(/\.json$/, '') + '-') + f;
 
-async function work(jobs, { parallel, cap, spent = 0 }) {
+async function work(jobs, { parallel, cap, spent = 0, run = runTask }) {
   const results = [], total = jobs.length;
   let stopped = false;
   await Promise.all(Array.from({ length: Math.min(parallel, total) }, async () => {
     while (jobs.length) {
       if (spent >= cap) { stopped = true; return; }
-      const r = await runTask(jobs.shift());
+      const job = jobs.shift(), r = await run(job);
+      if (job.as) r.as = job.as; // Which version of the agent this was, for `test`.
       spent += r.cost || 0; results.push(r);
-      console.log(`${String(results.length).padStart(3)}/${total}  ${r.model.padEnd(8)} ${r.task}${r.error ? '  ERROR ' + r.error.slice(0, 120) : ''}`);
+      console.log(`${String(results.length).padStart(3)}/${total}  ${(job.as || r.model).padEnd(job.as ? 10 : 8)} ${r.task}${r.error ? '  ERROR ' + r.error.slice(0, 120) : ''}`);
     }
   }));
   return { results, spent, stopped };
@@ -522,6 +532,7 @@ else if (command === 'demo') await cmdRun(join(HERE, 'example', 'just-api.json')
 else if (command === 'license' || command === 'licence') await cmdLicense(plain[0]);
 else if (command === 'trial') await cmdTrial();
 else if (command === 'improve') await improve(file, { VERSION, choose, claude, describe, expand, extras, fail, flag, judge, loadTest, named, proof, why, work });
+else if (command === 'test') await regress(file, { VERSION, FREE, HTTP_TOOL, agreed, argv, expand, extras, flag, licensed, loadTest, named, needs, runTask, why, work });
 else if (command === 'commits') await commits({ VERSION, FREE, choose, fail, flag, licensed, needs });
 else if (command === 'bugs') await bugs({ VERSION, FREE, choose, claude, fail, flag, licensed, needs });
 else if (command === 'spend') await spend({ fail, flag });

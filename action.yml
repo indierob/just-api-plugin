@@ -1,0 +1,25 @@
+name: Agent test by Just API
+description: Runs the tasks of your AI agent after a change and fails when one of them got worse. Names the change that did it.
+branding:
+  icon: check-circle
+  color: orange
+inputs:
+  test:
+    description: The test file. Its accepted version, accepted.json, must be next to it.
+    default: just-api.json
+  args:
+    description: More options of "just-api test", for example --max-cost 2. A command of your own with blanks in it belongs into the test file, as "agent".
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TEST: ${{ inputs.test }}
+        ARGS: ${{ inputs.args }}
+        PROGRAM: ${{ github.action_path }}/skills/cheaper-model/program/just-api.mjs
+      run: |
+        # Claude Code plays the agent, unless the test names a program of your own.
+        if ! command -v claude > /dev/null && ! grep -q '"agent"' "$TEST" && [[ "$ARGS" != *--agent* ]]; then npm install --global --silent @anthropic-ai/claude-code; fi
+        read -ra args <<< "$ARGS"
+        node "$PROGRAM" test "$TEST" "${args[@]}"

@@ -26,6 +26,8 @@ Other ways to ask:
 
 > We use Haiku 4.5. What changes if we move this agent to Haiku 5.5?
 
+> I changed the prompt of our agent. Does it still do everything right?
+
 > Could Haiku have made our last ten commits?
 
 > Would a review by Claude have caught our last bugs, and with which model?
@@ -35,6 +37,16 @@ Other ways to ask:
 For an agent, Claude reads its prompt and tools from your code, drafts a test, shows you the tasks with their right outcomes, and asks before it starts a run. The program in this plugin then runs every task on both models against a simulated copy of your tools. Your real tools and APIs are never called.
 
 An example from start to end: https://just-api.ai/claude-code
+
+To test every change of an agent, in Claude Code or in GitHub Actions: https://just-api.ai/agent-regression-test
+
+```yaml
+- uses: indierob/just-api-plugin@main
+  with:
+    test: agent/just-api.json
+  env:
+    ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
 
 For your commits, both models make past changes of your repository again in separate copies, and your own tests decide: https://just-api.ai/own-commits
 
