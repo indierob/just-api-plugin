@@ -6,9 +6,9 @@ import { extname, join, relative, resolve } from 'node:path';
 import { newestOf, scanCode, TARGETS } from './move.js';
 
 const KINDS = new Set('.py .ipynb .js .jsx .ts .tsx .mjs .cjs .mts .cts .vue .svelte .go .rb .java .kt .kts .scala .cs .php .rs .swift .ex .exs .dart .sh .json .jsonc .yaml .yml .toml .tf .ini .cfg .conf .env .properties'.split(' '));
-const SKIP = /(^|[\\/])(node_modules|vendor|dist|build|\.next|\.venv|venv|site-packages|__pycache__|\.git)([\\/]|$)|\.min\.js$|(^|[\\/])(package-lock|composer\.lock|pnpm-lock)/;
+export const SKIP = /(^|[\\/])(node_modules|vendor|dist|build|\.next|\.venv|venv|site-packages|__pycache__|\.git)([\\/]|$)|\.min\.js$|(^|[\\/])(package-lock|composer\.lock|pnpm-lock)/;
 const MAX = 1e6;
-const known = f => KINDS.has(extname(f).toLowerCase()) || /(^|[\\/])\.env/.test(f);
+export const readable = f => KINDS.has(extname(f).toLowerCase()) || /(^|[\\/])\.env/.test(f);
 
 export function filesOf(dir) { // Git's own list where there is one, so that ignored files stay out.
   try { return execFileSync('git', ['-C', dir, 'ls-files', '-co', '--exclude-standard', '-z'], { maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'ignore'] }).toString().split('\0').filter(Boolean); } catch { }
@@ -22,7 +22,7 @@ const parts = (file, text) => { // A notebook is JSON with the code in it, cell 
 export function scanFolder(dir, target) {
   const read = [], ids = new Set();
   for (const file of filesOf(dir)) {
-    if (SKIP.test(file) || !known(file)) continue;
+    if (SKIP.test(file) || !readable(file)) continue;
     const path = join(dir, file); let text; try { if (!statSync(path).isFile() || statSync(path).size > MAX) continue; text = readFileSync(path, 'utf8'); } catch { continue; }
     if (text.includes('\0')) continue;
     read.push({ file, text });

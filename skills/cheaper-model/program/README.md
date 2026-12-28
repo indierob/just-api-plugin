@@ -85,6 +85,18 @@ The models can only read files, and only in their copy. None of your code runs. 
 
 A model decides which bugs count and which remarks name them, so read the remarks before you rely on a number. In 351 cases where we had read the remarks ourselves, the second step agreed with us 346 times.
 
+## Which Claude models does my project name?
+
+```
+just-api models
+```
+
+It lists every Claude model in the files of the current folder, or of the folder you name, and says until when it answers on the Claude API, Amazon Bedrock, Google Cloud or Microsoft Foundry. Names that never existed are listed too. It changes nothing, calls no model and sends nothing. Free without a limit.
+
+`--days 60` ends with exit code 1 if a model is switched off or will be within 60 days, so an automatic check can stop there. A line with the comment `just-api: ok` is left out. `--json` prints the list as data.
+
+The dates were read on 28 December 2026. A model that is newer than the list is shown as “Not in our list”.
+
 ## Move your code to the current models
 
 ```

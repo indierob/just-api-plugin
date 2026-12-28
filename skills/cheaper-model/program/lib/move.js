@@ -1,12 +1,10 @@
 // Turns a Messages API request written for an older Claude model into one that a current model accepts, or lists the lines of code to change.
 // Every rule is from Anthropic's migration guides, read on 27 December 2026:
 // https://platform.claude.com/docs/en/models/opus-5-6/migration-guide, …/sonnet-5-6/migration-guide, …/haiku-5-5/migration-guide
+import { BEDROCK, ENDS, nameOf } from './status.js';
+export { ENDS, nameOf };
 export const TARGETS = { 'claude-opus-5-6': 'Opus 5.6', 'claude-sonnet-5-6': 'Sonnet 5.6', 'claude-haiku-5-5': 'Haiku 5.5' };
 const DOCS = 'https://platform.claude.com/docs/en/', guide = to => `${DOCS}models/${to.replace('claude-', '')}/migration-guide`;
-// https://platform.claude.com/docs/en/about-claude/model-deprecations
-export const ENDS = { 'opus-4-5': '22 January 2027', 'sonnet-4-5': '30 November 2026', 'opus-4-1': '5 August 2026', 'opus-4': '15 June 2026', 'sonnet-4': '15 June 2026', 'haiku-3': '20 April 2026', 'sonnet-3-7': '19 February 2026', 'haiku-3-5': '19 February 2026', 'opus-3': '5 January 2026', 'sonnet-3-5': '28 October 2025', 'sonnet-3': '21 July 2025' };
-// Amazon Bedrock has its own dates: https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle.html and the page of each model, read on 27 December 2026
-const BEDROCK = { 'opus-4-5': '23 May 2027', 'sonnet-4-5': '8 April 2027', 'opus-4-1': '8 January 2027', 'sonnet-4': '14 October 2026' };
 const SILENT = /^(opus-4|sonnet-4|haiku-4|\w+-3)/; // These answer without thinking unless a request asks for it.
 const SHORT = /^(opus-4(-[1-6])?|sonnet-4(-\d)?|haiku-4-5|\w+-3(-\d)?)$/; // These count fewer tokens for the same text.
 const HIGH = /^(opus-(4-[5-8]|5)|sonnet-(4-6|5|5-5))$/; // These run at effort high when a request does not set one.
@@ -20,10 +18,6 @@ const words = x => (typeof x === 'string' ? x : Array.isArray(x) ? x.map(b => (t
 const n = x => x.toLocaleString('en');
 const code = a => a.map(k => `\`${k}\``).join(' and ');
 
-export function nameOf(id) { // 'us.anthropic.claude-opus-4-5-20251101-v1:0' -> 'opus-4-5'
-  const s = String(id ?? ''), old = /claude-3(?:[-.](\d))?-(opus|sonnet|haiku)/.exec(s), m = /(fable|mythos|opus|sonnet|haiku)-(\d+)(?:[-.](\d{1,2})(?!\d))?/.exec(s);
-  return old ? `${old[2]}-3${old[1] ? '-' + old[1] : ''}` : m ? `${m[1]}-${m[2]}${+m[3] ? '-' + m[3] : ''}` : null; // claude-opus-4-0 is Opus 4
-}
 // Which sampling settings a request may hold, in the words of the API: https://just-api.ai/claude-temperature-deprecated
 export function samplingFaults(body, version = '2023-06-01') {
   const set = ['temperature', 'top_p', 'top_k'].filter(k => body[k] !== undefined && body[k] !== null), name = nameOf(body.model), v = name?.match(/\d+/g).map(Number);

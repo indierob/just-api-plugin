@@ -15,6 +15,7 @@ import { bugs } from './lib/bugs.mjs';
 import { commits } from './lib/commits.mjs';
 import { improve } from './lib/improve.mjs';
 import { migrate } from './lib/migrate.mjs';
+import { models } from './lib/models.mjs';
 import { history } from './lib/conversation.mjs';
 import { explain } from './lib/explain.mjs';
 import { schema } from './lib/schema.mjs';
@@ -49,6 +50,9 @@ const HELP = `Just API ${VERSION}
   just-api spend                    what your main conversation and your subagents in Claude Code cost, and what the
                                     subagents would cost on Haiku 5.5. Reads the transcripts on this machine, calls
                                     no model and sends nothing. --days 30  --folder ~/.claude  --json
+  just-api models [folder]          every Claude model your project names, and until when the Claude API, Amazon Bedrock,
+                                    Google Cloud or Microsoft Foundry serve it. Changes nothing, calls no model.
+       --days 60  ends with exit code 1 if one is switched off or will be within 60 days  --json
   just-api migrate [folder]         the lines of your project that Opus 5.6, Sonnet 5.6 or Haiku 5.5 refuse, and models
                                     that are switched off. Changes nothing, calls no model, sends nothing.
        --to claude-haiku-5-5  --json
@@ -514,6 +518,7 @@ else if (command === 'schema') schema({ argv: argv.slice(1), flag, fail });
 else if (command === 'explain') explain({ argv: argv.slice(1), flag, fail });
 else if (command === 'history') history({ argv: argv.slice(1), flag, fail });
 else if (command === 'migrate') migrate({ dir: plain[0], to: flag('to'), json: argv.includes('--json'), fail });
+else if (command === 'models') models({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), fail });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);
 else if (command === 'check' && plain[0]) await cmdCheck(plain[0]);
