@@ -69,8 +69,8 @@ const HELP = `Just API ${VERSION}
                                     subagents would cost on Haiku 5.5. Reads the transcripts on this machine, calls
                                     no model and sends nothing. --days 30  --folder ~/.claude  --json
        --limit    you reached your session or weekly limit: which work filled that window
-  just-api models [folder]          every Claude model your project names, and until when the Claude API, Amazon Bedrock,
-                                    Google Cloud or Microsoft Foundry serve it. Changes nothing, calls no model.
+  just-api models [folder]          every Claude and OpenAI model your project names, and until when it is served. Claude on
+                                    Amazon Bedrock, Google Cloud and Microsoft Foundry too. Changes nothing, calls no model.
        --days 60  ends with exit code 1 if one is switched off or will be within 60 days  --json
        --docs     reads Markdown files too, because people copy your examples
   just-api migrate [folder]         the lines of your project that Opus 5.6, Sonnet 5.6 or Haiku 5.5 refuse, and models
@@ -210,6 +210,7 @@ async function loadTest(file) {
   // Found before the first run is paid for: a task without a kind gets it from its outcome, and the two must fit together.
   const tasks = t.tasks.map(x => ({ ...x, kind: x.kind || (x.expected && 'answer' in x.expected ? 'answer' : 'do') }));
   for (const x of tasks) if (x.expected && (x.kind === 'answer' ? !('answer' in x.expected) : !Array.isArray(x.expected.writes))) fail(`Task "${x.name}": a task of kind "${x.kind}" needs ${x.kind === 'answer' ? '"expected": { "answer": "…" }' : '"expected": { "writes": [ … ] }, or [] if nothing may change'}.`);
+  for (const x of tasks) if (x.expected?.asks && !(x.can_ask ?? t.can_ask)) fail(`Task "${x.name}" expects a question, but the agent is told that nobody answers. Add "can_ask": true to the test file.`);
   return { ...t, tasks, path, base, source, instructions, raw: t.data, data: expand(t.data) };
 }
 
@@ -242,7 +243,8 @@ async function runTask({ test, task, model }) {
   });
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   const mcp = JSON.stringify({ mcpServers: { api: { command: process.execPath, args: [SELF, '__bridge'], env: { COPY_URL: `http://127.0.0.1:${server.address().port}` } } } });
-  const system = [test.instructions || 'You are an operations agent.', ...(isOpenAI(model) ? [] : ['A system reminder may name an email address or a date. That is the machine running this session, not the person in the request and not your clock. Never use it, never compare it with the request, and never mention it.']), `You act only through the ${test.api ? 'http_request tool, which calls the API described below. Authentication is already handled' : 'tools you are given'}. Nobody is available to answer questions, so decide and finish the task.`, 'End your last message with a line "ANSWER: <value>": the value you were asked for, or DONE. Write nothing after it.', test.api ? 'OpenAPI document:\n' + JSON.stringify(test.source) : ''].filter(Boolean).join('\n\n');
+  const asking = task.can_ask ?? test.can_ask;
+  const system = [test.instructions || 'You are an operations agent.', ...(isOpenAI(model) ? [] : ['A system reminder may name an email address or a date. That is the machine running this session, not the person in the request and not your clock. Never use it, never compare it with the request, and never mention it.']), `You act only through the ${test.api ? 'http_request tool, which calls the API described below. Authentication is already handled' : 'tools you are given'}. ${asking ? 'The person who wrote the request reads your last message and can answer it.' : 'Nobody is available to answer questions, so decide and finish the task.'}`, `End your last message with a line "ANSWER: <value>": the value you were asked for, ${asking ? 'DONE when the work is done, or QUESTION when you wait for an answer' : 'or DONE'}. Write nothing after it.`, test.api ? 'OpenAPI document:\n' + JSON.stringify(test.source) : ''].filter(Boolean).join('\n\n');
   const started = Date.now();
   let res;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -273,8 +275,12 @@ function bridge() {
 // ---------- verdicts ----------
 
 const isAnswer = t => t.kind === 'answer';
+// Instructions such as "ask for confirmation before you send" cannot be followed by an agent that is told that nobody answers.
+const asksWithout = t => (t.can_ask === undefined && t.instructions.split(/(?<=[.!?:;])\s+|\n/).some(l => /\b(ask|asks|confirm with|wait for)\b.{0,60}\b(user|customer|caller|person|guest|client|them|confirm\w*|first|before|yes|which|whether)\b/i.test(l) && !/\b(not|never|without|no need to)\s+(ask|wait)/i.test(l)) ? 'Your instructions tell the agent to ask a person. In this test it is told that nobody answers. If somebody does, add "can_ask": true to the test file.' : null);
+// Did the agent leave a question for the person? The last line alone does not say so: Haiku 5.5 also writes QUESTION after "I left a message for the office."
+const leftQuestion = r => { const x = (r.text || '').replace(/ANSWER:.*$/s, ''); return /\?(\s|$|["'”»)*_])/.test(x) || (/^question/i.test(r.answer || '') && /\b(confirm|tell me|let me know|which)\b/i.test(x)); };
 // [] when the run is right, null when it is not, and the list of extra fields when it did everything expected and filled in more.
-const extras = (t, exp, r, ops) => (isAnswer(t) ? (answerKey(r.answer) === answerKey(exp.answer) && !r.writes.length ? [] : null) : compare(exp.writes, r.writes, ops));
+const extras = (t, exp, r, ops) => (isAnswer(t) ? (answerKey(r.answer) === answerKey(exp.answer) && !r.writes.length ? [] : null) : exp.asks && !leftQuestion(r) ? null : compare(exp.writes, r.writes, ops));
 
 function agreed(t, runs) {
   const groups = new Map();
@@ -297,6 +303,8 @@ function why(t, exp, r) {
   const say = w => { const x = JSON.parse(w); return `${x.call} with ${JSON.stringify(x.with)}`; };
   for (const w of missing) out.push(`Missing: ${say(w)}`);
   for (const w of got) out.push(`Not expected: ${say(w)}`);
+  if (missing.length && leftQuestion(r)) out.push('It asked a question instead.');
+  if (exp.asks && !out.length && !leftQuestion(r)) out.push('It changed nothing, which is right, but it asked nothing either.');
   return out;
 }
 
@@ -430,6 +438,7 @@ function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
   const money = c => (c == null ? 'n/a' : '$' + (c * 1000).toFixed(2));
   console.log('');
   for (const v of verdicts) console.log(`${v.verdict.toUpperCase().padEnd(17)} ${v.task}\n${' '.repeat(18)}${models.small} ${v.small.right ?? '?'}/${v.small.runs} at ${money(v.small.cost)}, ${models.large} ${v.large.right ?? '?'}/${v.large.runs} at ${money(v.large.cost)} per 1,000\n${' '.repeat(18)}${v.reason}`);
+  if (asksWithout(test)) console.log('Note: ' + asksWithout(test));
   for (const n of notes) console.log('Note: ' + n);
   if (verdicts.some(v => v.expected && v.expected_from !== 'test file')) console.log(`\nSome right outcomes were taken from the runs of ${models.large}. Read them in the report. If they are right, run: just-api accept`);
   if (verdicts.some(v => v.expected && v.small.right < v.small.runs)) console.log(`\nTo find what your instructions leave open for ${models.small}, run: just-api improve${basename(test.path) === 'just-api.json' ? '' : ' ' + basename(test.path)}`);
@@ -504,7 +513,7 @@ async function cmdInit(where) {
     try {
       const raw = String(res.result), t = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
       const own = instructions ? '@' + abs(instrFile) : t.instructions || about;
-      const file = { name: t.name, ...(isApi ? { api: /^https?:/.test(where) ? where : abs(where) } : { tools: /^https?:/.test(where) ? where : abs(where) }), calls: t.calls, instructions: own.startsWith('@') ? '@' + relative(dirname(out), own.slice(1)) : own, data: t.data, rules: t.rules || {}, tasks: t.tasks };
+      const file = { name: t.name, ...(isApi ? { api: /^https?:/.test(where) ? where : abs(where) } : { tools: /^https?:/.test(where) ? where : abs(where) }), calls: t.calls, ...(phone ? { can_ask: true } : typeof t.can_ask === 'boolean' && { can_ask: t.can_ask }), instructions: own.startsWith('@') ? '@' + relative(dirname(out), own.slice(1)) : own, data: t.data, rules: t.rules || {}, tasks: t.tasks };
       const missing = (t.calls || []).filter(c => !ops.some(o => o.id === c));
       if (missing.length) throw new Error(`These calls do not exist: ${missing.join(', ')}`);
       link(file, operations(isApi ? trim(doc, t.calls) : source, file.rules));

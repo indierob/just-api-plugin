@@ -1,6 +1,8 @@
 // One conversation with an OpenAI model, or with any model behind an address that speaks the same way.
 // "openai:gpt-6-luna" uses the Responses API, "chat:gpt-4.1" Chat Completions. A level can follow: "openai:gpt-6-luna:low".
 // OPENAI_API_KEY goes only to OPENAI_BASE_URL, or to api.openai.com. JUST_API_OPENAI_BODY='{"temperature":0}' adds fields to every request.
+import { day, openaiStatus } from './openai-models.js';
+
 const HOME = 'https://api.openai.com/v1';
 export const isOpenAI = m => /^(openai|chat):/.test(m || '');
 export function readModel(m) {
@@ -26,18 +28,13 @@ export function costOf(id, u) {
   return ((u.input * p[0] + u.read * p[2] + u.write * p[3]) * (twice ? 2 : 1) + u.output * p[1] * (twice ? 1.5 : 1)) / 1e6;
 }
 
-// When OpenAI switches a model off, and what it recommends instead. From https://developers.openai.com/api/docs/deprecations, read on 28 December 2026.
-const ENDS = [
-  ['2026-10-23', 'gpt-5.6-sol', 'gpt-4 gpt-4-turbo o1 o3-mini'], ['2026-10-23', 'gpt-5.6-terra', 'gpt-3.5-turbo o4-mini'], ['2026-10-23', 'gpt-5.6-luna', 'gpt-4.1-nano'],
-  ['2026-12-11', 'gpt-6.2-sol', 'gpt-5 o3'], ['2026-12-11', 'gpt-6.1-terra', 'gpt-5-mini'], ['2026-12-11', 'gpt-6-luna', 'gpt-5-nano'],
-  ['2027-01-14', 'gpt-6-luna', 'gpt-4o gpt-4o-mini gpt-4.1 gpt-4.1-mini'], ['2027-04-01', 'gpt-6.2-sol', 'gpt-5.1'], ['2027-04-01', 'gpt-6-luna', 'gpt-5.4-nano'],
-];
-export function lifeOf(model, today = new Date().toISOString().slice(0, 10)) {
+// When OpenAI switches a model off, and what it recommends instead: openai-models.js.
+export function lifeOf(model, now) {
   if (process.env.OPENAI_BASE_URL) return null; // Azure and others keep their own dates.
-  const id = readModel(model).id.replace(/-\d{4}-\d{2}-\d{2}$/, ''), e = ENDS.find(x => x[2].split(' ').includes(id));
-  if (!e) return null;
-  const day = new Date(e[0] + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }), off = today >= e[0];
-  return { off, day, next: e[1], say: off ? `OpenAI switched ${id} off on ${day}. It recommends ${e[1]}.` : `OpenAI switches ${id} off on ${day} and recommends ${e[1]}. Save what your agent does today: afterwards there is nothing left to compare with.` };
+  const { state, name, date, use } = openaiStatus(readModel(model).id, now ? Date.parse(now) : undefined);
+  if (!date) return null;
+  const on = day(date), off = state === 'off', next = use || 'no other model';
+  return { off, day: on, next, say: off ? `OpenAI switched ${name} off on ${on}. It recommends ${next}.` : `OpenAI switches ${name} off on ${on} and recommends ${next}. Save what your agent does today: afterwards there is nothing left to compare with.` };
 }
 
 const wait = ms => new Promise(ok => setTimeout(ok, ms));

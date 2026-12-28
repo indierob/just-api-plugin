@@ -226,17 +226,17 @@ The models can only read files, and only in their copy. None of your code runs. 
 
 A model decides which bugs count and which remarks name them, so read the remarks before you rely on a number. In 351 cases where we had read the remarks ourselves, the second step agreed with us 346 times.
 
-## Which Claude models does my project name?
+## Which models does my project name, and until when do they answer?
 
 ```
 just-api models
 ```
 
-It lists every Claude model in the files of the current folder, or of the folder you name, and says until when it answers on the Claude API, Amazon Bedrock, Google Cloud or Microsoft Foundry. Names that never existed are listed too. It changes nothing, calls no model and sends nothing. Free without a limit.
+It lists every Claude and OpenAI model in the files of the current folder, or of the folder you name, and says until when it answers. For Claude it knows the dates of the Claude API, Amazon Bedrock, Google Cloud and Microsoft Foundry, and it also lists names that never existed. For OpenAI it knows OpenAI’s own dates. Azure and gateways can have others. It changes nothing, calls no model and sends nothing. Free without a limit.
 
 `--days 60` ends with exit code 1 if a model is switched off or will be within 60 days, so an automatic check can stop there. A line with the comment `just-api: ok` is left out. `--json` prints the list as data. `--docs` reads your Markdown files (`.md`, `.mdx`, `.rst`) too: an example in a manual that names a switched-off model fails for everybody who copies it.
 
-The dates were read on 28 December 2026. A model that is newer than the list is shown as “Not in our list”.
+The dates were read on 28 December 2026. A Claude model that is newer than the list is shown as “Not in our list”. An OpenAI name that the list does not know is left out.
 
 ## Move your code to the current models
 
@@ -315,12 +315,13 @@ Results go to `report.html`, `report.json` and `report-runs.json` next to the te
 | `api` or `tools` | File or address of the OpenAPI document, or of the tool definitions |
 | `calls` | The calls the agent may use. Leave it out for all of them |
 | `instructions` | The agent's system prompt, or `@file` |
+| `can_ask` | `true` when a person reads the agent's last message and can answer it, as in a chat. Without it the agent is told that nobody answers, so it decides alone, and rules such as "ask before you send" cannot be tested |
 | `data` | Records per collection. `{"repeat": 120, "like": {"id": "ord_{n}"}}` writes 120 records |
 | `describe` | `{"POST /refunds": "text"}` replaces the description of a call, to try another wording without changing your document |
 | `rules` | How a call behaves, where the default is wrong |
 | `tasks` | `name`, `request`, `kind` (`do` or `answer`), `expected`, and optionally `faults`, `data` and `rules` for one task |
 
-`expected` is `{"writes": [{"call": "POST /refunds", "with": {"order_id": "ord_1", "amount": 995, "reason": "(text)"}}]}`, with an empty list when nothing should change, or `{"answer": "42"}`. The order of the writes does not matter. A call with `confirm: false` or `dry_run: true` is treated as a preview and changes nothing. So is a tool that an MCP server marks with `readOnlyHint`. `"(text)"` accepts any wording. Leave `expected` out, and the outcome most runs of the large model agree on is used. Check it in the report, then save it with `just-api accept`.
+`expected` is `{"writes": [{"call": "POST /refunds", "with": {"order_id": "ord_1", "amount": 995, "reason": "(text)"}}]}`, with an empty list when nothing should change, or `{"answer": "42"}`. `{"writes": [], "asks": true}` is right only when the agent changes nothing and asks the person a question. It needs `"can_ask": true`. The order of the writes does not matter. A call with `confirm: false` or `dry_run: true` is treated as a preview and changes nothing. So is a tool that an MCP server marks with `readOnlyHint`. `"(text)"` accepts any wording. Leave `expected` out, and the outcome most runs of the large model agree on is used. Check it in the report, then save it with `just-api accept`.
 
 The copy refuses a call as a strict API does: with a field that is missing or unknown, a value of the wrong type or outside its list, and, for calls that change something, a list with too few entries, a text that is too long or a number out of range. The agent sees the reason and can correct the call.
 

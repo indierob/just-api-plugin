@@ -12,6 +12,7 @@ import { explain } from '../public/errors.js';
 import { repairHistory } from '../public/history.js';
 import { repairRequest, requestIn } from '../public/repair.js';
 import { modelsIn, PLATFORMS, READ } from '../public/status.js';
+import { openaiCheck, READ as OPENAI_READ, SOURCE as OPENAI_SOURCE } from '../public/openai-models.js';
 import { structured } from '../public/structured.js';
 import { count, programName } from './_count.js';
 
@@ -74,6 +75,12 @@ export const tools = [
     description: 'Says for each Claude model in a text whether it still answers or is switched off, on which day, and which model to take instead. Knows the dates of the Claude API, Amazon Bedrock, Google Cloud and Microsoft Foundry, read on 28 December 2026. Pass one name, or code or settings that hold names. Use it before you write a Claude model ID into code, and when a request ends in a 404 not_found_error with “model: claude-…”. Also finds names that never existed, such as a date behind Sonnet 4.6. No request is sent to Claude. Remove API keys first.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['text'], properties: {
       text: { type: 'string', description: 'A model name such as claude-sonnet-4-5, or code, settings or a log that hold such names' } } },
+  },
+  {
+    name: 'check_openai_models', title: 'Which OpenAI models still answer', annotations: { ...ANN, openWorldHint: false },
+    description: 'Says for each OpenAI model in a text whether OpenAI has switched it off or will, on which day, and what it recommends instead. GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini stop on 14 January 2027, GPT-5, GPT-5 mini, GPT-5 nano and o3 stopped on 11 December 2026. Pass a name, code, an n8n workflow, or the JSON body of a request. A request is also rewritten for GPT-6 Luna, so that the API takes it. Use it for the error “Function tools with reasoning_effort are not supported for gpt-6-luna in /v1/chat/completions”, for “Unsupported parameter: max_tokens”, and before you write an OpenAI model name into code. Azure can have other dates. No request is sent to OpenAI. Remove API keys first.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['text'], properties: {
+      text: { type: 'string', description: 'A model name such as gpt-4.1-mini, code or settings that hold such names, a workflow exported from n8n, or the JSON body of a request' } } },
   },
   {
     name: 'fix_output_schema', title: 'Correct a schema for structured outputs', annotations: { ...ANN, openWorldHint: false },
@@ -239,6 +246,17 @@ export async function call(name, args = {}) {
     return { read_on: READ, model_count: found.length, models: found.slice(0, 100).map(m => ({ name: m.id, state: m.state === 'on' && m.place === 'gateway' ? 'known to gateways only' : { off: 'switched off', soon: 'will be switched off', on: 'served', wrong: 'no model has this name', unknown: 'not in our list' }[m.state], detail: plain(m.say), use: m.state === 'on' || m.state === 'unknown' ? undefined : m.use, last_day: m.dates ? Object.fromEntries(Object.entries(PLATFORMS).map(([k, n]) => [n, m.dates[k] || 'not named in its list'])) : undefined, lines: m.lines.slice(0, 50) })),
       next: found.some(m => m.state === 'off' || m.state === 'soon') ? 'A new name alone is often not enough. Pass the same code to convert_claude_request to see which settings the new model refuses.' : undefined, page };
   }
+  if (name === 'check_openai_models') {
+    if (typeof args.text !== 'string') throw new Error('Pass a model name or some code as text.');
+    if (args.text.length > MAX) throw new Error('The text is over 4 MB.');
+    const page = 'https://just-api.ai/gpt-4o-gpt-4-1-shutdown', r = openaiCheck(args.text), plain = t => t.replace(/`/g, '');
+    if (!r.models.length) throw new Error('We found no OpenAI model in this text. Pass a name such as gpt-4.1-mini.');
+    return { read_on: OPENAI_READ, source: OPENAI_SOURCE, model_count: r.models.length, models: r.models.slice(0, 100).map(m => ({ name: m.id, state: { off: 'switched off', soon: 'will be switched off', on: 'served' }[m.state], last_day: m.date, use: m.use || undefined, lines: m.lines.slice(0, 50) })),
+      request: r.request && { body: r.request.body, changes: r.request.changes.map(plain), notes: r.request.notes.length ? r.request.notes.map(plain) : undefined },
+      n8n_nodes: r.nodes?.slice(0, 100).map(n => ({ name: n.name, model: n.model, detail: n.chat ? 'Uses Chat Completions. With tools and gpt-6-luna, add the option Extra Body with {"reasoning_effort": "none"}, or put in a new OpenAI Chat Model node.' : undefined })),
+      look_at: r.look.length ? r.look.map(l => ({ lines: l.lines, detail: plain(l.say) })) : undefined,
+      next: r.late.length ? 'An answer without an error can still be a wrong one. Save what the agent does on the old model while it still answers, and compare afterwards. The page says how.' : undefined, page };
+  }
   if (name === 'fix_output_schema') {
     if (typeof args.schema !== 'string') throw new Error('Pass the schema as text.');
     if (args.schema.length > MAX) throw new Error('The text is over 4 MB.');
@@ -315,7 +333,7 @@ export async function answer(m, program = 'unknown') {
   if (m.id === undefined) return null;
   if (m.method === 'initialize') return ok({
     protocolVersion: VERSIONS.includes(m.params?.protocolVersion) ? m.params.protocolVersion : VERSIONS[1],
-    capabilities: { tools: {} }, serverInfo: { name: 'just-api', title: 'Just API', version: '1.16.0' },
+    capabilities: { tools: {} }, serverInfo: { name: 'just-api', title: 'Just API', version: '1.17.0' },
     instructions: 'Free checks for agents that work through APIs. Documents are read in memory and not stored. To test a whole agent after a change of its prompt, tools or model, or on a cheaper model, there is a program that runs on your own machine, free for two tasks: https://just-api.ai/agent-regression-test',
   });
   if (m.method === 'ping') return ok({});

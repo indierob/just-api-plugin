@@ -19,7 +19,7 @@ function headline(r) {
 
 export function html(r) {
   const h = headline(r), S = esc(r.models.small), L = esc(r.models.large);
-  const outcomeOf = v => (!v.expected ? '' : v.kind === 'answer' ? `<p>${esc(v.expected.answer)}</p>` : v.expected.writes.length ? `<ul>${v.expected.writes.map(w => `<li><code>${esc(w.call)}</code> with <code>${esc(JSON.stringify(w.with))}</code></li>`).join('')}</ul>` : '<p>No change.</p>');
+  const outcomeOf = v => (!v.expected ? '' : v.kind === 'answer' ? `<p>${esc(v.expected.answer)}</p>` : v.expected.writes.length ? `<ul>${v.expected.writes.map(w => `<li><code>${esc(w.call)}</code> with <code>${esc(JSON.stringify(w.with))}</code></li>`).join('')}</ul>` : `<p>No change${v.expected.asks ? ', and a question to the person' : ''}.</p>`);
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(r.test)}: ${esc(h.title)}</title><style>
 ${CSS}
 </style></head><body>
