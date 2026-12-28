@@ -249,6 +249,8 @@ It finds the nodes that use a switched-off OpenAI model, one that stops on 14 Ja
 
 The copies use the option Extra Body, which n8n has from version 2.34. For an older n8n, add `--older`. `--out <folder>` chooses another folder, `--json` prints the result as data. It calls no model and sends nothing. Free without a limit.
 
+`just-api n8n --calendar workflows/` asks another question: where can an agent book over an appointment in Google Calendar? It finds agents that see only the next seven days, that check another hour than they book, that take the booked times for free ones, or that never look, and writes repaired copies. What each fault does is on [just-api.ai/ai-agent-double-booking](https://just-api.ai/ai-agent-double-booking).
+
 ## Move your code to the current models
 
 ```

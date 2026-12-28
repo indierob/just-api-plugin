@@ -78,6 +78,7 @@ const HELP = `Just API ${VERSION}
                                     models that end, such as GPT-4o on 14 January 2027. Calls no model, sends nothing.
        --out n8n-repaired   the folder for the copies. The originals stay as they are   --json
        --older    for n8n before 2.34, which has no Extra Body
+       --calendar    looks for something else: places where an agent can book over an appointment in Google Calendar
   just-api migrate [folder]         the lines of your project that Opus 5.6, Sonnet 5.6 or Haiku 5.5 refuse, and models
                                     that are switched off. Changes nothing, calls no model, sends nothing.
        --to claude-haiku-5-5  --json
@@ -283,7 +284,7 @@ const isAnswer = t => t.kind === 'answer';
 // Instructions such as "ask for confirmation before you send" cannot be followed by an agent that is told that nobody answers.
 const asksWithout = t => (t.can_ask === undefined && t.instructions.split(/(?<=[.!?:;])\s+|\n/).some(l => /\b(ask|asks|confirm with|wait for)\b.{0,60}\b(user|customer|caller|person|guest|client|them|confirm\w*|first|before|yes|which|whether)\b/i.test(l) && !/\b(not|never|without|no need to)\s+(ask|wait)/i.test(l)) ? 'Your instructions tell the agent to ask a person. In this test it is told that nobody answers. If somebody does, add "can_ask": true to the test file.' : null);
 // Did the agent leave a question for the person? The last line alone does not say so: Haiku 5.5 also writes QUESTION after "I left a message for the office."
-const leftQuestion = r => { const x = (r.text || '').replace(/ANSWER:.*$/s, ''); return /\?(\s|$|["'”»)*_])/.test(x) || (/^question/i.test(r.answer || '') && /\b(confirm|tell me|let me know|which)\b/i.test(x)); };
+const leftQuestion = r => { const x = (r.text || '').replace(/ANSWER:.*$/s, ''); return /\?(\s|$|["'”»)*_])/.test(x) || (/^question/i.test(r.answer || '') && /\b(confirm|tell me|let me know|which(ever)?|if (it|that|this|one|either|you)|you(['’]d| would)? (prefer|like)|suits? you)\b/i.test(x)); };
 // [] when the run is right, null when it is not, and the list of extra fields when it did everything expected and filled in more.
 const extras = (t, exp, r, ops) => (isAnswer(t) ? (answerKey(r.answer) === answerKey(exp.answer) && !r.writes.length ? [] : null) : exp.asks && !leftQuestion(r) ? null : compare(exp.writes, r.writes, ops));
 
@@ -618,7 +619,7 @@ else if (command === 'explain') explain({ argv: argv.slice(1), flag, fail });
 else if (command === 'history') history({ argv: argv.slice(1), flag, fail });
 else if (command === 'migrate') migrate({ dir: plain[0], to: flag('to'), json: argv.includes('--json'), fail });
 else if (command === 'models') models({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), docs: argv.includes('--docs'), fail });
-else if (command === 'n8n') workflows({ paths: plain, out: flag('out'), older: argv.includes('--older'), json: argv.includes('--json'), fail });
+else if (command === 'n8n') workflows({ paths: plain, out: flag('out'), older: argv.includes('--older'), calendar: argv.includes('--calendar'), json: argv.includes('--json'), fail });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);
 else if (command === 'check' && plain[0]) await cmdCheck(plain[0]);

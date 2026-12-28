@@ -213,9 +213,13 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
     const s = snake(name), low = /(^|_)(from|start|since|after|min|gte?)(_|$)/.test(s), high = /(^|_)(to|end|until|before|max|lte?)(_|$)/.test(s);
     if (low === high) return null;
     const about = s.split('_').filter(w => !/^(from|start|since|after|min|gte?|to|end|until|before|max|lte?|date|time|at|on)$/.test(w)).join('_');
+    // Records that last from one moment to another, such as calendar events: a window finds every one that overlaps it.
+    const dates = k => /^\d{4}-\d\d-\d\d/.test(instant(sample[k])), first = !about && Object.keys(sample).find(k => /^(start|begin|from)(s|_|$)/.test(snake(k)) && dates(k)), last = first && Object.keys(sample).find(k => /^(end|until|to|finish)(s|_|$)/.test(snake(k)) && dates(k));
+    if (last) return { field: low ? last : first, low, overlap: true };
     const keys = Object.keys(sample), dated = keys.filter(k => /^\d{4}-\d\d-\d\d/.test(sample[k])), field = fieldFor(sample, name) || (about ? keys.find(k => snake(k).startsWith(about) && (dated.includes(k) || typeof sample[k] === 'number')) : dated.find(k => /date|created|^on$|time/.test(snake(k))) || dated[0]);
     return field && (dated.includes(field) || typeof sample[field] === 'number') ? { field, low } : null;
   }
+  const inWindow = (x, v, low) => { const a = instant(x), b = String(v), zoned = t => /(Z|[+-]\d\d:?\d\d)$/i.test(t); if (!a) return false; if (b.length <= 10 || a.length <= 10) return low ? a.slice(0, 10) >= b.slice(0, 10) : a.slice(0, 10) <= b.slice(0, 10); const [m, n] = zoned(a) && zoned(b) ? [Date.parse(a), Date.parse(b)] : [a.slice(0, 16), b.slice(0, 16).replace(' ', 'T')]; return low ? m > n : m < n; };
   const inRange = (x, v, low) => { if (x === undefined || x === null) return false; const [a, b] = typeof x === 'number' ? [x, Number(v)] : [String(x).slice(0, String(v).length), String(v)]; return low ? a >= b : a <= b; };
 
   // A cursor that must be a whole number counts rows. Any other cursor is the ID of the last row.
@@ -232,7 +236,7 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
       if (v === undefined || v === '') continue;
       const s = snake(name), field = op.match?.[name] || fieldFor(sample, name);
       const range = !(PAGE.test(s) || SIZE.test(s) || SKIP.test(s) || CURSOR.test(s)) && !op.match?.[name] && rangeOf(sample, name);
-      if (range) rows = rows.filter(r => inRange(r[range.field], v, range.low));
+      if (range) rows = rows.filter(r => (range.overlap ? inWindow : inRange)(r[range.field], v, range.low));
       else if (field && !(PAGE.test(s) || SIZE.test(s) || SKIP.test(s))) {
         const low = x => (PHONE.test(snake(field)) ? dial(x) : String(x).toLowerCase()), one = r => { const x = r[field]; return x && typeof x === 'object' && !Array.isArray(x) ? idOf(x) : x; }, known = new Set(table(op.on).map(r => low(one(r)))), means = op.means?.[name]?.[v], want = [].concat(means ?? v).map(low);
         // "all" is a word for no filter, unless a record really has that value.
@@ -343,6 +347,8 @@ export const pageable = op => !op.tool || Object.keys(op.body?.properties || {})
 
 const TEXT = /(^|_)(text|message|reason|note|notes|comment|comments|description|body|subject|title|summary|content|explanation|details|memo|question)$/;
 // "14:00Z", "14:00:00.000Z" and "15:00+01:00" are the same moment. A time without a zone stays without one.
+// {"dateTime": "2027-01-07T10:00:00Z"} or {"date": "2027-01-07"}, as calendars write it, or the plain text.
+const instant = x => String((x && typeof x === 'object' ? x.dateTime ?? x.date : x) ?? '');
 const WHEN = /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)?$/i;
 const moment = v => { const zone = /(Z|[+-]\d\d:\d\d)$/i.test(v), d = new Date(v.replace(' ', 'T') + (zone ? '' : 'Z')); return isNaN(d) ? v : d.toISOString().replace(/\.000Z$/, 'Z').replace(/Z$/, zone ? 'Z' : ''); };
 // Numbers and numeric strings compare equal, because an id in a path is always text. A wrong type in a body was refused earlier.
