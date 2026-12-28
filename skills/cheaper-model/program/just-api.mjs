@@ -8,7 +8,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve as abs } from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { answerKey, compare, createCopy, freeFields, onceKey, operations, outcome, pageable } from './lib/api.mjs';
+import { answerKey, compare, createCopy, freeFields, settle, onceKey, operations, outcome, pageable } from './lib/api.mjs';
 import { check, resolve } from './lib/check.js';
 import { load as yaml } from './lib/js-yaml.mjs';
 import { bugs } from './lib/bugs.mjs';
@@ -303,7 +303,7 @@ function why(t, exp, r) {
   }
   for (const x of new Set(r.calls.flatMap(c => (c.inside || []).map(m => `It wrote the field ${m.to} inside the text of ${m.from}, in ${c.call}.`)))) out.push(x);
   if (isAnswer(t)) { if (answerKey(r.answer) !== answerKey(exp.answer)) out.push(`It answered ${r.answer ?? 'nothing'} instead of ${exp.answer}.`); if (r.writes.length) out.push(`It changed data although the task only asks a question: ${r.writes.map(w => w.call).join(', ')}.`); return out; }
-  const free = freeFields(exp.writes), want = outcome(exp.writes, free), got = outcome(r.writes, free), missing = [];
+  const free = freeFields(exp.writes), want = outcome(settle(exp.writes, r.writes), free), got = outcome(r.writes, free), missing = [];
   for (const w of want) { const i = got.indexOf(w); if (i < 0) missing.push(w); else got.splice(i, 1); }
   const say = w => { const x = JSON.parse(w); return `${x.call} with ${JSON.stringify(x.with)}`; };
   for (const w of missing) out.push(`Missing: ${say(w)}`);
@@ -573,7 +573,7 @@ function proof(file, source) {
     if (t.expected && isAnswer(t) !== ('answer' in t.expected)) { problems.push(`Task "${t.name}": kind and expected do not fit together.`); continue; }
     for (const id of Object.keys(t.faults || {})) if (!operations(source, file.rules).some(o => o.id === id && o.write)) problems.push(`Task "${t.name}": "${id}" in faults is not a call that changes something.`);
     const copy = createCopy({ source, data: expand({ ...file.data, ...t.data }), rules: file.rules });
-    for (const w of t.expected?.writes || []) {
+    for (const w of settle(t.expected?.writes || [])) {
       const op = copy.ops.find(o => o.id === w.call);
       if (!op) { problems.push(`Task "${t.name}": there is no call "${w.call}".`); continue; }
       const all = { ...w.with }, r = op.tool ? copy.tool(op.tool.name, all) : (() => {

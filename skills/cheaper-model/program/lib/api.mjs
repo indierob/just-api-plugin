@@ -342,12 +342,16 @@ export const pageable = op => !op.tool || Object.keys(op.body?.properties || {})
 // ---------- outcomes ----------
 
 const TEXT = /(^|_)(text|message|reason|note|notes|comment|comments|description|body|subject|title|summary|content|explanation|details|memo|question)$/;
+// "14:00Z", "14:00:00.000Z" and "15:00+01:00" are the same moment. A time without a zone stays without one.
+const WHEN = /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)?$/i;
+const moment = v => { const zone = /(Z|[+-]\d\d:\d\d)$/i.test(v), d = new Date(v.replace(' ', 'T') + (zone ? '' : 'Z')); return isNaN(d) ? v : d.toISOString().replace(/\.000Z$/, 'Z').replace(/Z$/, zone ? 'Z' : ''); };
 // Numbers and numeric strings compare equal, because an id in a path is always text. A wrong type in a body was refused earlier.
 function tidy(v, k = '', free) {
   if (Array.isArray(v)) return v.map(x => tidy(x, k, free)).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([n, x]) => x !== undefined && x !== null && x !== '' && !ONCE.test(snake(n))).sort(([a], [b]) => (a < b ? -1 : 1)).map(([n, x]) => [n, tidy(x, n, free)]));
   if (typeof v === 'number') return String(v);
   if (typeof v === 'string' && !free.has(k) && PHONE.test(snake(k))) return dial(v);
+  if (typeof v === 'string' && !free.has(k) && WHEN.test(v.trim())) return moment(v.trim());
   if (typeof v === 'string') return free.has(k) || TEXT.test(snake(k)) || (v.length > 60 && /\s/.test(v)) ? '(text)' : v.trim().replace(/\s+/g, ' ').replace(/[.,;]+$/, '');
   return v;
 }
@@ -360,7 +364,9 @@ export function freeFields(writes = [], out = {}) {
 // Compares one accepted write with an expected one. Returns the fields it filled in beyond the expected ones, or null when they differ.
 // A field that only repeats the default of the document changes nothing, so it does not count.
 const usual = s => { const w = s?.default ?? String(s?.description || '').match(/\bdefaults?(?: to| of| is|:)? ["'`]?([\w.-]*\w)/i)?.[1]; return w === undefined ? undefined : String(w); };
+const choice = e => (e && typeof e === 'object' && !Array.isArray(e) && Object.keys(e).length === 1 && Array.isArray(e.one_of) && e.one_of.length ? e.one_of : null);
 function covers(e, g, schema, at = '') {
+  if (choice(e)) { for (const x of e.one_of) { const r = covers(x, g, schema, at); if (r) return r; } return null; }
   if (Array.isArray(e) || Array.isArray(g)) {
     if (!Array.isArray(e) || !Array.isArray(g) || e.length !== g.length) return null;
     const left = [...g], out = [];
@@ -385,6 +391,11 @@ export function compare(expected, writes, ops) {
   for (const w of todo) { const c = take(w, false); if (!c) return null; extra.push(...c.filter(x => !(w.may || []).includes(x.field))); }
   return extra;
 }
+// The expected writes with one value in the place of each "one_of": the value the agent used, or else the first.
+export const settle = (expected, writes = []) => {
+  const none = new Set(), pick = (e, k, got) => { const c = choice(e); if (c) return c.find(x => got.some(g => g && k in g && JSON.stringify(tidy(x, k, none)) === JSON.stringify(tidy(g[k], k, none)))) ?? c[0]; if (Array.isArray(e)) return e.map(x => pick(x, k, got)); return e && typeof e === 'object' ? Object.fromEntries(Object.entries(e).map(([n, x]) => [n, pick(x, n, k ? got.map(g => g?.[k]) : got)])) : e; };
+  return expected.map(w => ({ ...w, with: pick(w.with, '', writes.filter(g => g.call === w.call).map(g => g.with)) }));
+};
 // What an agent did, without the wording: the accepted writes, in any order.
 export const outcome = (writes, free = {}) => writes.map(w => JSON.stringify({ call: w.call, with: tidy(w.with, '', free[w.call] || new Set()) })).sort();
 export const answerKey = a => (a == null ? '' : String(a).toLowerCase().replace(/(\d),(?=\d{3})/g, '$1').replace(/[*_`"“”.]+$/g, '').replace(/^[*_`"“”$€£]+/g, '').trim().replace(/^(-?\d+)(?:\.0+|(\.\d*?[1-9])0+)$/, '$1$2'));
