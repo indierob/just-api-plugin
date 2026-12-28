@@ -1,0 +1,24 @@
+name: Claude review by Just API
+description: Claude Haiku reads each pull request for one or two cents and lists the mistakes it sees in one comment, which every push renews.
+branding:
+  icon: message-square
+  color: orange
+inputs:
+  args:
+    description: Options of "just-api review", for example --model sonnet or --request review.txt with your own instructions.
+    default: ''
+  token:
+    description: Writes the comment. The job needs the permission "pull-requests, write".
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ARGS: ${{ inputs.args }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+        PROGRAM: ${{ github.action_path }}/../skills/cheaper-model/program/just-api.mjs
+      run: |
+        command -v claude > /dev/null || npm install --global --silent @anthropic-ai/claude-code
+        read -ra args <<< "$ARGS"
+        node "$PROGRAM" review --github "${args[@]}"

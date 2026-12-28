@@ -1,32 +1,17 @@
 // `just-api bugs`: takes bugs that were fixed in a repository, finds the commits that had brought them in, and checks which model would have named them in a review.
 // The models only read. No code of the project runs.
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
-import { inside, isSource, literal, LOG, nice, quiet, run } from './commits.mjs';
+import { isSource, literal, LOG, nice, quiet, run } from './commits.mjs';
 import { bugsHtml } from './report.mjs';
+import { answer, makeReviewer, message, REQUEST, SKIP } from './review.mjs';
+
+export { answer, REQUEST, reviewText } from './review.mjs';
 
 const FIX = /\b(bug|bugs|bugfix|hotfix|fix|fixes|fixed|fixing|regression|regressed|crash|crashes|broken|incorrect|incorrectly|wrong|wrongly|leak|leaks|race|deadlock|overflow|must not|should not|shouldn't|no longer)\b/i;
 const NOT = /^revert|\b(typos?|lint|linter|eslint|prettier|format(ting)?|docs?|documentation|readme|changelog|comments?|spelling|ci|workflow|deps|bump|flaky|tests?)\b|^(docs|test|tests|ci|chore|style|build)(\(|:)/i;
-// Files that a reviewer would not read line by line.
-const SKIP = ['*.lock', '*lock.json', '*lock.yaml', '*.min.js', '*.min.css', '*.map', '*.snap', '*.svg'].map(f => `:(exclude)${f}`);
 const WORDS = l => l.replace(/^[-\s]+/, '').replace(/^(\/\/|#|\*|\/\*|--).*$/, '').replace(/[^\p{L}\p{N}]/gu, '').length > 1;
-
-export const REQUEST = `Find mistakes in the change: code that behaves wrongly, crashes, breaks something that worked before, or gets slow in a way users notice. Take every changed function in turn. Read what calls it and what it calls, and think through empty, missing, unusual and hostile input, and every platform and version the project supports. Report every real problem, not only the worst one. Leave out style, names, missing tests and missing documentation. Report only what you are sure is a real problem.`;
-const message = c => c.subject + (c.body ? '\n\n' + c.body : '');
-export const reviewText = (request, c, diff) => `Review this pull request. The project is in the current folder, with the change already applied.
-
-${request.trim()}
-
-Answer with JSON only, the most serious problem first, and an empty list when you find nothing:
-{"findings": [{"file": "path", "line": 12, "problem": "one or two sentences: what goes wrong, and when"}]}
-
-The message of the change:
-${message(c)}
-
-The change:
-${diff}`;
 
 export const SYSTEM = 'You compare changes of a software project. You answer with one JSON object and nothing else.';
 export const traceText = (old, oldDiff, fix, fixDiff) => `Here are two commits of the same project. The later one changes lines that the earlier one wrote.
@@ -62,15 +47,6 @@ ${remarks.map((r, i) => `${i + 1}. ${r.file}${r.line ? ':' + r.line : ''} ${r.pr
 Which remarks name this bug? A remark names it when it describes the same mistake, even in other words or with another example, so that somebody who acts on the remark would have repaired this bug. A remark about another mistake in the same lines does not name it. Neither does a remark that only calls the place risky.
 
 Answer with JSON only: {"names": [the numbers of those remarks]}`;
-
-// The last JSON object in an answer that has the given key.
-export function answer(text, key) {
-  const s = String(text || '');
-  for (const m of [...s.matchAll(new RegExp(`\\{\\s*"${key}"`, 'g'))].reverse()) {
-    for (let end = s.lastIndexOf('}'); end > m.index; end = s.lastIndexOf('}', end - 1)) try { return JSON.parse(s.slice(m.index, end + 1)); } catch {}
-  }
-  return null;
-}
 
 // Commits that say they repair something, and that change only a few lines of code.
 export function fixes(log, { most = 20, files = 3 } = {}) {
@@ -175,30 +151,8 @@ export async function bugs({ VERSION, FREE, choose, claude, fail, flag, licensed
   }
   if (!found.length) fail(`\nNo bug can be used for this test.${stopped ? ` The limit of $${cap} was reached.` : ' Try --look-back 5000 or --max-lines 1000.'}`);
 
-  // The project as it was right after the commit that brought the bug in, without its history.
-  const rules = { permissions: { deny: [inside('Read', root)] } };
-  let made = 0;
-  async function review(p, model) {
-    const dir = join(room, String(++made)), index = dir + '.index', env = { ...process.env, GIT_INDEX_FILE: index };
-    mkdirSync(dir);
-    try {
-      const t = await git(['read-tree', p.old.sha], { env }), w = t.code ? t : await git(['checkout-index', '-a', '--prefix=' + dir + '/'], { env });
-      if (w.code) return { error: 'git could not write the copy: ' + w.err.slice(0, 200), cost: 0 };
-      const memory = ['CLAUDE.md', '.claude/CLAUDE.md'].map(f => join(dir, f)).find(existsSync), start = Date.now();
-      const a = await new Promise(done => {
-        const s = spawn('claude', ['-p', ...choose(model), '--tools', 'Read', 'Grep', 'Glob', '--allowedTools', inside('Read', dir), '--setting-sources', '', '--strict-mcp-config', '--settings', JSON.stringify(rules), '--permission-mode', 'dontAsk', '--no-session-persistence', '--output-format', 'json', ...(memory ? ['--append-system-prompt', readFileSync(memory, 'utf8').slice(0, 60000)] : [])], { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] });
-        let out = '', err = '', late = false;
-        const timer = setTimeout(() => { late = true; s.kill(); }, 900000);
-        s.stdout.on('data', d => { out += d; }); s.stderr.on('data', d => { err += d; }); s.stdin.on('error', () => {});
-        s.on('error', e => { clearTimeout(timer); done({ is_error: true, result: e.code === 'ENOENT' ? 'Claude Code is not installed. See https://code.claude.com/docs' : e.message }); });
-        s.on('close', () => { clearTimeout(timer); try { done(JSON.parse(out)); } catch { done({ is_error: true, result: late ? 'No answer in time.' : (err || out).slice(0, 400) }); } });
-        s.stdin.end(reviewText(request, p.old, p.old.diff));
-      });
-      const r = { cost: a.total_cost_usd || 0, seconds: Math.round((Date.now() - start) / 1000) }, f = answer(a.result, 'findings')?.findings;
-      if (a.is_error || !Array.isArray(f)) return { ...r, error: a.is_error ? String(a.result).slice(0, 300) : 'No list of findings in the answer.' };
-      return { ...r, findings: f.filter(x => x?.problem).map(x => ({ file: String(x.file ?? ''), line: x.line ?? null, problem: String(x.problem) })) };
-    } finally { rmSync(dir, { recursive: true, force: true }); rmSync(index, { force: true }); }
-  }
+  const reviewer = makeReviewer({ git, root, room, choose });
+  const review = (p, model) => reviewer({ ...p.old, model, request });
   const jobs = found.flatMap(p => Array.from({ length: runs }, () => [models.small, models.large].map(m => [p, m])).flat()), total = jobs.length;
   let n = 0;
   console.log(`\n${many(found.length)}, ${runs} ${runs === 1 ? 'review' : 'reviews'} each by ${models.small} and ${models.large}. Stops starting new reviews at $${cap} of Claude usage.`);

@@ -98,7 +98,7 @@ jobs:
   agent:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: indierob/just-api-plugin@main
         with:
           test: agent/just-api.json
@@ -130,6 +130,42 @@ The work happens in temporary copies without your history, so the answer is not 
 The models run commands in Claude Code's sandbox, which lets them write only in their copy. On Linux it needs `bubblewrap` and `socat`. Without a sandbox, the program allows only your test command and reading in the copy.
 
 At the end the program itself runs your tests on what the model wrote. This happens outside the sandbox, as when you run them yourself, so do not start it in a project whose tests change a real database. If your tests always use the same port or file, add `--parallel 1`.
+
+## Review a branch or every pull request
+
+```
+just-api review
+```
+
+Claude reads what your branch changes against the main branch, also what is not committed yet, and lists the mistakes it sees, the most serious first. New code files count too, even before `git add`. The program names new files that it leaves out. Free without a limit, and no license is needed. The review is billed to your own Claude account and stops at $0.50.
+
+- The default is `--model haiku:high`. In [our test on 35 past bugs](https://just-api.ai/own-bugs) it named 23, at $0.015 a review. Sonnet named 25, at $0.128 and with its default effort.
+- `--base develop` compares with another branch, `--base HEAD~1` reviews the last commit.
+- `--request review.txt` uses your own instructions. Write only what to look for. The program adds the change and the format of the answer.
+- `--max-cost 1` raises the limit, `--json` prints the remarks as data.
+
+The model can only read, in a temporary copy without your ignored files. A `CLAUDE.md` in the project is used, other Claude settings are not. Lock files, minified files and pictures are left out, and the largest files if the change has more than 200,000 characters. The program names those.
+
+In GitHub Actions, the same review writes one comment into each pull request and renews it with every push. The remarks also appear at their lines under “Files changed”:
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: indierob/just-api-plugin/review@main
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+Options go under `with:`, for example `args: --model sonnet`. Remarks never fail the job. It fails when the review could not run. Pull requests from forks and from Dependabot get no secrets from GitHub, so they are left out.
+
+What the review finds and what it misses: https://just-api.ai/claude-code-review-haiku-5-5
 
 ## Find out who would have caught your past bugs
 

@@ -22,6 +22,7 @@ import { schema } from './lib/schema.mjs';
 import { compareLog } from './lib/compare.mjs';
 import { mock } from './lib/mock.mjs';
 import { regress } from './lib/regress.mjs';
+import { review } from './lib/review.mjs';
 import { html } from './lib/report.mjs';
 import { spend } from './lib/spend.mjs';
 
@@ -55,6 +56,10 @@ const HELP = `Just API ${VERSION}
                                     The models only read. None of your code runs
        --count 10  --runs 1  --large sonnet  --small haiku  --judge sonnet  --max-cost 5
        --request <file> tries your own review instructions. --list calls no model
+  just-api review                   Claude reads what your branch changes, also what is not committed yet, and lists the
+                                    mistakes it sees. One or two cents with Haiku 5.5, which only reads. No license needed
+       --base main  --model haiku:high  --request <your own instructions>  --max-cost 0.5  --json
+       On GitHub, for every pull request: https://just-api.ai/claude-code-review-haiku-5-5
   just-api spend                    what your main conversation and your subagents in Claude Code cost, and what the
                                     subagents would cost on Haiku 5.5. Reads the transcripts on this machine, calls
                                     no model and sends nothing. --days 30  --folder ~/.claude  --json
@@ -535,6 +540,7 @@ else if (command === 'improve') await improve(file, { VERSION, choose, claude, d
 else if (command === 'test') await regress(file, { VERSION, FREE, HTTP_TOOL, agreed, argv, expand, extras, flag, licensed, loadTest, named, needs, runTask, why, work });
 else if (command === 'commits') await commits({ VERSION, FREE, choose, fail, flag, licensed, needs });
 else if (command === 'bugs') await bugs({ VERSION, FREE, choose, claude, fail, flag, licensed, needs });
+else if (command === 'review') await review({ choose, fail, flag, argv });
 else if (command === 'spend') await spend({ fail, flag });
 else if (command === 'compare') compareLog({ files: plain, json: argv.includes('--json'), fail });
 else if (command === 'mock') mock({ argv: argv.slice(1), flag, fail });

@@ -52,6 +52,14 @@ For your commits, both models make past changes of your repository again in sepa
 
 For your bugs, the program goes back from each fix to the commit that brought the bug in, and lets both models review it: https://just-api.ai/own-bugs
 
+To let Haiku review each pull request for one or two cents, in one comment that every push renews. Free, without a license: https://just-api.ai/claude-code-review-haiku-5-5
+
+```yaml
+- uses: indierob/just-api-plugin/review@main
+  env:
+    ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
 For your Claude Code costs, the program adds up the transcripts on your machine. It calls no model and sends nothing: https://just-api.ai/claude-code-subagent-costs
 
 The folder `haiku-agents` is a second plugin: seven subagents for Claude Code that run on Haiku 5.5, with the results of our test: https://just-api.ai/claude-code-subagents-haiku-5-5
