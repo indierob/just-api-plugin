@@ -89,11 +89,31 @@ export function toLuna(request) {
   return { body: b, changes, notes };
 }
 
+// A request for a model that reasons, such as gpt-5: OpenAI's own replacement. With tools in Chat Completions only GPT-6 Luna is left, without reasoning.
+const QUICK = /^(gpt-3\.5-turbo|gpt-4|gpt-4-turbo|gpt-4\.1-nano)$/, THINKS = /^(gpt-5|gpt-5-mini|gpt-5\.1|o1|o3|o3-mini|o4-mini)$/;
+export function toCurrent(request, now) {
+  const was = baseOf(request.model), { state, use } = openaiStatus(request.model, now); if (state === 'on' || !use) return null;
+  const chat = Array.isArray(request.messages), tools = !!(request.tools?.length || request.functions?.length);
+  if (use === 'gpt-6-luna' && !/realtime|audio|image/.test(was)) return toLuna(request);
+  if (QUICK.test(was) || (THINKS.test(was) && chat && tools)) { const r = toLuna(request); r.notes.push(`OpenAI’s list names \`${use}\` for \`${was}\`. ${QUICK.test(was) ? 'GPT-6 Luna costs less, and OpenAI recommends it for the newer GPT-4o and GPT-4.1.' : `That model takes tools only in the Responses API. If your agent needs the reasoning, move it there and use \`${use}\`.`}`); return r; }
+  if (!THINKS.test(was)) return null;
+  const b = structuredClone(request), changes = [`\`${request.model}\` is now \`${use}\`.`], e = chat ? b.reasoning_effort : b.reasoning?.effort;
+  b.model = use;
+  if (e === 'minimal' || e === 'none') { if (chat) b.reasoning_effort = 'low'; else b.reasoning = { ...b.reasoning, effort: 'low' }; changes.push(`The effort \`${e}\` is now \`low\`. The replacement has no \`${e}\`.`); }
+  const drop = (k, why) => { if (k in b) { delete b[k]; changes.push(`\`${k}\` is gone. ${why}`); } };
+  for (const k of ['temperature', 'top_p', 'logprobs', 'top_logprobs']) drop(k, 'The API refuses it while the model reasons.');
+  for (const k of ['presence_penalty', 'frequency_penalty', ...(chat ? ['stop'] : [])]) drop(k, 'Models that reason do not take it.');
+  if (chat && 'max_tokens' in b) { b.max_completion_tokens ??= b.max_tokens; delete b.max_tokens; changes.push('`max_tokens` is now `max_completion_tokens`.'); }
+  if (chat && b.n === 1) drop('n', 'One answer is the default, and newer models refuse even `1`.');
+  if ('prompt_cache_retention' in b) { delete b.prompt_cache_retention; b.prompt_cache_options = { ...b.prompt_cache_options, ttl: '30m' }; changes.push('`prompt_cache_retention` is now `prompt_cache_options.ttl`.'); }
+  return { body: b, changes, notes: [] };
+}
+
 // Code, an n8n workflow or a request body: which models end when, what else to look at, and the corrected request where there is one.
 export function openaiCheck(text, now) {
   const src = String(text ?? ''), models = openaiIn(src, now), late = models.filter(m => m.state !== 'on'), out = { models, late, look: [] };
   let j; try { j = JSON.parse(src); } catch {}
-  if (j && typeof j.model === 'string' && (Array.isArray(j.messages) || 'input' in j)) { if (openaiStatus(j.model, now).use === 'gpt-6-luna') out.request = toLuna(j); return out; }
+  if (j && typeof j.model === 'string' && (Array.isArray(j.messages) || 'input' in j)) { const r = toCurrent(j, now); if (r) out.request = r; return out; }
   const nodes = (Array.isArray(j) ? j : j?.nodes)?.filter?.(n => n?.type && openaiIn(JSON.stringify(n.parameters ?? {}), now).some(m => m.state !== 'on'));
   if (nodes?.length) { // From version 1.3 of n8n's OpenAI node on, the Responses API is on unless the node says otherwise.
     out.nodes = nodes.map(n => ({ name: n.name, model: openaiIn(JSON.stringify(n.parameters), now).filter(m => m.state !== 'on').map(m => m.id).join(', '), chat: /lmChatOpenAi$/.test(n.type) && (!(n.typeVersion >= 1.3) || n.parameters?.responsesApiEnabled === false) })); return out; }
