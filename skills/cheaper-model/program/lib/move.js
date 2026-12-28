@@ -176,7 +176,7 @@ const RULES = [ // [pattern, what to do, true: only on the 5.6 models, 'thinks':
   [String.raw`\boutput_format["']?\s*[:=](?![=\s]*(?:f?["'\x60]|str\b|string\b|Optional\b))`, () => 'In a request body this belongs in `output_config.format` now. The parse helpers of the SDKs still take it.'],
   [String.raw`\bnullable["']?\s*[:=]\s*true`, at => `In a strict tool or a JSON output ${at} refuses \`nullable\`. Allow \`null\` in the type instead.`, true],
   [String.raw`\bspeed${V}["']fast["']`, at => (/Opus/.test(at) ? 'Opus 5.6 has fast mode only on Google Cloud. Elsewhere remove it.' : 'Remove it. This model has no fast mode.')],
-  [String.raw`content\s*(?:\[\s*0\s*\]|\.get\(0\)|\.first)\s*\.?\s*(?:text|\["text"\]|\['text'\])`, () => 'The first block can be a `thinking` block. Pick the block whose `type` is `text`.'],
+  [String.raw`content(?:["']?\]|\(\))?\s*[?!]?\.?\s*(?:\[\s*0\s*\]|\.?get\(0\)|\.?getFirst\(\)|\.?first)\s*[?!]?(?:\.|->)?\s*(?:(?:as)?text\b|\["text"\]|\['text'\]|type\s*[!=]==?\s*["']text)`, () => 'The first block can be a `thinking` block. Take the blocks whose `type` is `text`, as [this page](https://just-api.ai/claude-content-0-text) shows.'],
   [String.raw`["'](?:context-1m|interleaved-thinking|output-128k|token-efficient-tools|effort-2025|computer-use)-[\d-]+["']`, () => 'The new models do not need this beta header. Remove it.'],
   [String.raw`<(?:thinking|reasoning|scratchpad)>`, () => 'If this asks the model to write down its reasoning, it may decline. Remove the instruction.'],
 ];
