@@ -1,6 +1,6 @@
 # Just API for Claude Code
 
-Finds out which tasks of an AI agent in your project a cheaper Claude model can do, and what its prompt is missing where that model fails.
+Tests the AI agent in your project after each change of its prompt, tools or model, and names the change that broke a task. Also finds out which tasks a cheaper Claude model can do, and what the prompt is missing where that model fails.
 
 Install it:
 

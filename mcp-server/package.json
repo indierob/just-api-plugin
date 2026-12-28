@@ -1,0 +1,7 @@
+{
+  "name": "just-api-mcp-server",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node serve.mjs" },
+  "dependencies": { "js-yaml": "4.3.3" }
+}
