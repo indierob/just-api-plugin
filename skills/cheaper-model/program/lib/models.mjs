@@ -5,11 +5,12 @@ import { join, resolve } from 'node:path';
 import { filesOf, readable, SKIP } from './migrate.mjs';
 import { modelsIn, READ, statusOf } from './status.js';
 
-const TESTS = /(^|\/)(__tests__|tests?|spec|fixtures|docs|examples?)\/|[._](test|spec)\./i; // These come last in the list of places.
-export function modelsOf(dir) { // [{ id, state, …, places: [{ file, line }] }]
+const TESTS = /(^|\/)(__tests__|tests?|spec|fixtures|docs|examples?)\/|[._](test|spec)\.|\.(mdx?|rst)$/i; // These come last in the list of places.
+const DOCS = /\.(mdx?|rst)$/i;
+export function modelsOf(dir, { docs = false } = {}) { // [{ id, state, …, places: [{ file, line }] }]
   const by = new Map(); let files = 0;
   for (const file of filesOf(dir)) {
-    if (SKIP.test(file) || !readable(file)) continue;
+    if (SKIP.test(file) || !(readable(file) || (docs && DOCS.test(file)))) continue;
     const path = join(dir, file); let text; try { if (!statSync(path).isFile() || statSync(path).size > 1e6) continue; text = readFileSync(path, 'utf8'); } catch { continue; }
     if (text.includes('\0')) continue;
     files++; if (!text.includes('claude-')) continue;
@@ -21,11 +22,11 @@ export function modelsOf(dir) { // [{ id, state, …, places: [{ file, line }] }
 }
 const HEAD = { off: 'Switched off', wrong: 'No model has this name', soon: 'Will be switched off', unknown: 'Not in our list', on: 'Served' };
 
-export function models({ dir = '.', days, json, fail, log = console.log }) {
+export function models({ dir = '.', days, json, docs, fail, log = console.log }) {
   const root = resolve(dir), n = days === undefined ? null : Number(days);
   if (!existsSync(root) || !statSync(root).isDirectory()) return fail(`There is no folder ${root}.`);
   if (n !== null && !(n >= 0)) return fail('--days takes a number, for example --days 60.');
-  const r = modelsOf(root), late = r.models.filter(m => m.state === 'off' || m.state === 'wrong' || (m.state === 'soon' && n !== null && Date.parse(m.date) - Date.now() <= n * 864e5));
+  const r = modelsOf(root, { docs }), late = r.models.filter(m => m.state === 'off' || m.state === 'wrong' || (m.state === 'soon' && n !== null && Date.parse(m.date) - Date.now() <= n * 864e5));
   if (n !== null && late.length) process.exitCode = 1;
   if (json) return log(JSON.stringify(r, null, 2));
   if (!r.models.length) return log(`Read ${r.files} files in ${root}. None of them names a Claude model.`);
@@ -35,6 +36,6 @@ export function models({ dir = '.', days, json, fail, log = console.log }) {
     log(`  ${m.id}${m.state === 'on' && m.place !== 'gateway' ? '' : `\n      ${m.say.replace(/`/g, '')}${m.use && (m.state === 'off' || m.state === 'soon') ? ` Use ${m.use}.` : ''}`}\n      ${at}${more > 0 ? ` and ${more} more` : ''}`);
   }
   log(`\nRead ${r.files} files. Dates from ${READ}, for each platform: https://just-api.ai/claude-model-not-found
-A search by pattern: price lists and comments are found too, and names that your code puts together stay unseen. A line with "just-api: ok" is left out.
+A search by pattern: price lists and comments are found too, and names that your code puts together stay unseen. A line with "just-api: ok" is left out.${docs ? '' : '\nTo read Markdown files too, which your users may copy from: just-api models --docs'}
 A new name alone is often not enough. What else to change: just-api migrate`);
 }

@@ -93,7 +93,7 @@ just-api models
 
 It lists every Claude model in the files of the current folder, or of the folder you name, and says until when it answers on the Claude API, Amazon Bedrock, Google Cloud or Microsoft Foundry. Names that never existed are listed too. It changes nothing, calls no model and sends nothing. Free without a limit.
 
-`--days 60` ends with exit code 1 if a model is switched off or will be within 60 days, so an automatic check can stop there. A line with the comment `just-api: ok` is left out. `--json` prints the list as data.
+`--days 60` ends with exit code 1 if a model is switched off or will be within 60 days, so an automatic check can stop there. A line with the comment `just-api: ok` is left out. `--json` prints the list as data. `--docs` reads your Markdown files (`.md`, `.mdx`, `.rst`) too: an example in a manual that names a switched-off model fails for everybody who copies it.
 
 The dates were read on 28 December 2026. A model that is newer than the list is shown as “Not in our list”.
 

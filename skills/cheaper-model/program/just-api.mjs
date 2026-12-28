@@ -53,6 +53,7 @@ const HELP = `Just API ${VERSION}
   just-api models [folder]          every Claude model your project names, and until when the Claude API, Amazon Bedrock,
                                     Google Cloud or Microsoft Foundry serve it. Changes nothing, calls no model.
        --days 60  ends with exit code 1 if one is switched off or will be within 60 days  --json
+       --docs     reads Markdown files too, because people copy your examples
   just-api migrate [folder]         the lines of your project that Opus 5.6, Sonnet 5.6 or Haiku 5.5 refuse, and models
                                     that are switched off. Changes nothing, calls no model, sends nothing.
        --to claude-haiku-5-5  --json
@@ -88,7 +89,7 @@ const FREE = 2, KEY_FILE = join(homedir(), '.just-api-license'), KEY = /^txn_[a-
 const fail = m => { console.error(m); process.exit(1); };
 const argv = process.argv.slice(2), command = argv[0];
 const flag = (name, otherwise) => { const i = argv.indexOf('--' + name); return i < 0 ? otherwise : argv[i + 1]; };
-const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && !(all[i - 1] || '').startsWith('--'));
+const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && (!(all[i - 1] || '').startsWith('--') || /^--(json|docs|list)$/.test(all[i - 1]))); // --json, --docs and --list take no value.
 
 async function read(where, base = process.cwd()) {
   let text;
@@ -518,7 +519,7 @@ else if (command === 'schema') schema({ argv: argv.slice(1), flag, fail });
 else if (command === 'explain') explain({ argv: argv.slice(1), flag, fail });
 else if (command === 'history') history({ argv: argv.slice(1), flag, fail });
 else if (command === 'migrate') migrate({ dir: plain[0], to: flag('to'), json: argv.includes('--json'), fail });
-else if (command === 'models') models({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), fail });
+else if (command === 'models') models({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), docs: argv.includes('--docs'), fail });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);
 else if (command === 'check' && plain[0]) await cmdCheck(plain[0]);
