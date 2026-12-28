@@ -22,10 +22,15 @@ const code = a => a.map(k => `\`${k}\``).join(' and ');
 export function samplingFaults(body, version = '2023-06-01') {
   const set = ['temperature', 'top_p', 'top_k'].filter(k => body[k] !== undefined && body[k] !== null), name = nameOf(body.model), v = name?.match(/\d+/g).map(Number);
   if (!v) return []; if (version >= '2026-10-21') return set.map(k => `${k}: Extra inputs are not permitted`);
-  const fixed = v[0] > 4 || (v[0] === 4 && v[1] >= 7), late = v[0] > 4 || (v[0] === 4 && v[1] >= 5), gone = fixed ? set.filter(k => k === 'top_k' || body[k] !== (k === 'top_p' ? 0.99 : 1)) : [];
-  if (gone.length) return [`\`${gone[0]}\` is deprecated for this model.`];
-  if (late && body.temperature != null && body.top_p != null) return ['`temperature` and `top_p` cannot both be specified for this model. Please use only one.'];
-  return !fixed && body.temperature != null && body.temperature !== 1 && ['enabled', 'adaptive'].includes(body.thinking?.type) ? ['`temperature` may only be set to 1 when thinking is enabled or in adaptive mode.'] : [];
+  const fixed = v[0] > 4 || (v[0] === 4 && v[1] >= 7), late = v[0] > 4 || (v[0] === 4 && v[1] >= 5), gone = fixed ? set.filter(k => k === 'top_k' || body[k] !== (k === 'top_p' ? 0.99 : 1)) : [], when = `when thinking is enabled${v[0] > 4 || v[1] > 5 ? ' or in adaptive mode' : ''}`;
+  // With thinking switched on in the request, every model checks this first (tried on the real API, 28 December 2026)
+  if (['enabled', 'adaptive'].includes(body.thinking?.type)) {
+    if (body.temperature != null && body.temperature !== 1) return [`\`temperature\` may only be set to 1 ${when}.`];
+    if (body.top_p != null && body.top_p < 0.95) return [`\`top_p\` must be greater than or equal to 0.95 or unset ${when}.`];
+    if (body.top_k != null) return [`\`top_k\` must be unset ${when}.`];
+  }
+  if (late && body.temperature != null && body.top_p != null && !gone.length) return ['`temperature` and `top_p` cannot both be specified for this model. Please use only one.'];
+  return gone.length ? [`\`${gone[0]}\` is deprecated for this model.`] : [];
 }
 export const newestOf = id => ({ opus: 'claude-opus-5-6', sonnet: 'claude-sonnet-5-6', haiku: 'claude-haiku-5-5' })[(nameOf(id) || '').split('-')[0]] || null;
 function newId(id, to) { // { id, ask } where ask is what a person has to look up
