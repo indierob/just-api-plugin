@@ -80,6 +80,7 @@ export function toLuna(request) {
   else if (effort === 'minimal') { set('low'); changes.push('The effort `minimal` is now `low`. GPT-6 Luna has no `minimal`.'); }
   const now = chat ? b.reasoning_effort : b.reasoning?.effort;
   if (now !== 'none') for (const k of ['temperature', 'top_p', 'top_logprobs', ...(chat ? ['logprobs'] : [])]) if (k in b) { delete b[k]; changes.push(`\`${k}\` is gone. The API refuses it while the model reasons.`); }
+  for (const k of ['presence_penalty', 'frequency_penalty']) if (k in b) { delete b[k]; changes.push(`\`${k}\` is gone. In [Comet’s test](https://www.comet.com/site/blog/gpt-4o-retirement-what-breaks/) against the real API every request with it failed.`); }
   if (chat && 'stop' in b) { delete b.stop; changes.push('`stop` is gone. GPT-6 Luna takes no stop sequences, so ask for the end you want in the instructions, or cut the answer in your code.'); }
   if (chat && b.n === 1) { delete b.n; changes.push('`n` is gone. One answer is the default, and newer models refuse even `1`.'); }
   else if (chat && 'n' in b) notes.push('Newer models refuse `n`. Send the request more than once instead.');
