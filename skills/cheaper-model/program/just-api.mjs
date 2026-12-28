@@ -16,6 +16,7 @@ import { commits } from './lib/commits.mjs';
 import { improve } from './lib/improve.mjs';
 import { migrate } from './lib/migrate.mjs';
 import { models } from './lib/models.mjs';
+import { workflows } from './lib/workflows.mjs';
 import { history } from './lib/conversation.mjs';
 import { explain } from './lib/explain.mjs';
 import { schema } from './lib/schema.mjs';
@@ -73,6 +74,10 @@ const HELP = `Just API ${VERSION}
                                     Amazon Bedrock, Google Cloud and Microsoft Foundry too. Changes nothing, calls no model.
        --days 60  ends with exit code 1 if one is switched off or will be within 60 days  --json
        --docs     reads Markdown files too, because people copy your examples
+  just-api n8n [files or folder]    writes copies of your n8n workflows that run with GPT-6 Luna in place of the OpenAI
+                                    models that end, such as GPT-4o on 14 January 2027. Calls no model, sends nothing.
+       --out n8n-repaired   the folder for the copies. The originals stay as they are   --json
+       --older    for n8n before 2.34, which has no Extra Body
   just-api migrate [folder]         the lines of your project that Opus 5.6, Sonnet 5.6 or Haiku 5.5 refuse, and models
                                     that are switched off. Changes nothing, calls no model, sends nothing.
        --to claude-haiku-5-5  --json
@@ -116,7 +121,7 @@ const argv = process.argv.slice(2), command = argv[0];
 // For `test`, 1 means that the agent got worse. So everything that keeps the test from running ends with 2.
 const fail = m => { console.error(m); process.exit(command === 'test' ? 2 : 1); };
 const flag = (name, otherwise) => { const i = argv.indexOf('--' + name); return i < 0 ? otherwise : argv[i + 1]; };
-const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && (!(all[i - 1] || '').startsWith('--') || /^--(json|docs|list|save|always|strict|lines)$/.test(all[i - 1]))); // These take no value.
+const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && (!(all[i - 1] || '').startsWith('--') || /^--(json|docs|list|save|always|strict|lines|older)$/.test(all[i - 1]))); // These take no value.
 
 async function read(where, base = process.cwd()) {
   let text;
@@ -613,6 +618,7 @@ else if (command === 'explain') explain({ argv: argv.slice(1), flag, fail });
 else if (command === 'history') history({ argv: argv.slice(1), flag, fail });
 else if (command === 'migrate') migrate({ dir: plain[0], to: flag('to'), json: argv.includes('--json'), fail });
 else if (command === 'models') models({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), docs: argv.includes('--docs'), fail });
+else if (command === 'n8n') workflows({ paths: plain, out: flag('out'), older: argv.includes('--older'), json: argv.includes('--json'), fail });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);
 else if (command === 'check' && plain[0]) await cmdCheck(plain[0]);

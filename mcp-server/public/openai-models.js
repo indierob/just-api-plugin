@@ -80,6 +80,9 @@ export function toLuna(request) {
   else if (effort === 'minimal') { set('low'); changes.push('The effort `minimal` is now `low`. GPT-6 Luna has no `minimal`.'); }
   const now = chat ? b.reasoning_effort : b.reasoning?.effort;
   if (now !== 'none') for (const k of ['temperature', 'top_p', 'top_logprobs', ...(chat ? ['logprobs'] : [])]) if (k in b) { delete b[k]; changes.push(`\`${k}\` is gone. The API refuses it while the model reasons.`); }
+  if (chat && 'stop' in b) { delete b.stop; changes.push('`stop` is gone. GPT-6 Luna takes no stop sequences, so ask for the end you want in the instructions, or cut the answer in your code.'); }
+  if (chat && b.n === 1) { delete b.n; changes.push('`n` is gone. One answer is the default, and newer models refuse even `1`.'); }
+  else if (chat && 'n' in b) notes.push('Newer models refuse `n`. Send the request more than once instead.');
   if ('prompt_cache_retention' in b) { delete b.prompt_cache_retention; b.prompt_cache_options = { ...b.prompt_cache_options, ttl: '30m' }; changes.push('`prompt_cache_retention` is now `prompt_cache_options.ttl`.'); }
   if (/^ft:/.test(request.model)) notes.push('Your model is fine-tuned. What it learned is not in GPT-6 Luna, so test it first.');
   return { body: b, changes, notes };
@@ -98,6 +101,7 @@ export function openaiCheck(text, now) {
   const add = (re, say) => { const l = lines(re); if (l.length) out.look.push({ lines: l, say }); };
   add(/\bmax_?tokens\b/i, 'Chat Completions calls the limit `max_completion_tokens` now. The Responses API calls it `max_output_tokens`.');
   add(/\btemperature\b|\btop_?p\b/i, 'Refused while the model reasons. Take it out, or set the effort to `none`.');
+  if (chat) add(/\bstop\s*[=:]\s*\[?\s*["']/, 'GPT-6 Luna takes no stop sequences. Take `stop` out.');
   if (chat) add(/\btools\b|\bfunctions\b/, 'Chat Completions takes tools with GPT-6 Luna only with `reasoning_effort: "none"`. The Responses API has no such limit.');
   return out;
 }

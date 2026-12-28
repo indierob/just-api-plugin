@@ -238,6 +238,17 @@ It lists every Claude and OpenAI model in the files of the current folder, or of
 
 The dates were read on 28 December 2026. A Claude model that is newer than the list is shown as “Not in our list”. An OpenAI name that the list does not know is left out.
 
+## Which n8n workflows stop with the old OpenAI models?
+
+```
+n8n export:workflow --all --separate --output=workflows/
+just-api n8n workflows/
+```
+
+It finds the nodes that use a switched-off OpenAI model, one that stops on 14 January 2027, or none at all, and writes repaired copies for GPT-6 Luna into the folder `n8n-repaired`. Your originals stay as they are. A new model name alone is often refused, so it also changes the settings that GPT-6 Luna does not take. What it cannot repair it names, with what to do by hand.
+
+The copies use the option Extra Body, which n8n has from version 2.34. For an older n8n, add `--older`. `--out <folder>` chooses another folder, `--json` prints the result as data. It calls no model and sends nothing. Free without a limit.
+
 ## Move your code to the current models
 
 ```
