@@ -156,6 +156,8 @@ just-api spend
 
 It adds up the transcripts that Claude Code keeps on this machine: the main conversation, each kind of subagent, and what the subagents' tokens would cost on Haiku 5.5. It also says what made the main conversation expensive. It uses list prices, calls no model and sends nothing. Free without a limit.
 
+Did Claude Code stop with "You've hit your session limit" or "weekly limit"? `just-api spend --limit` finds the last refused request, takes the five hours or the week that belong to it, and shows what was done in them: which conversation, which subagents, and why it was so much. If no limit was reached, it shows the five hours that cost most.
+
 `--days 7` looks at the last week, `--folder <path>` at another configuration folder, and `--json` prints the numbers as data. Requests that Claude Code does not write into its transcripts are missing. In a long session of ours they were 6%.
 
 ## Correct the test

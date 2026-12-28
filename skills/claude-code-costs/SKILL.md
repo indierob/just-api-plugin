@@ -1,6 +1,6 @@
 ---
 name: claude-code-costs
-description: Shows what Claude Code cost on this machine, split into the main conversation and each kind of subagent, and what the subagents would cost on Haiku 5.5. Use when someone asks why their Claude Code usage or bill is so high, what their subagents cost, or how to spend less in Claude Code.
+description: Shows what Claude Code cost on this machine, split into the main conversation and each kind of subagent, and what the subagents would cost on Haiku 5.5. Use when someone asks why their Claude Code usage or bill is so high, why they hit their session limit or weekly limit, what their subagents cost, or how to spend less in Claude Code.
 license: MIT for this skill. The command is free without a limit. See LICENSE.txt in the folder of the program
 compatibility: Needs Node 20 or later. Reads the transcripts that Claude Code keeps in ~/.claude/projects.
 ---
@@ -12,6 +12,8 @@ The program adds up the requests in the transcripts on this machine at Anthropic
 ```
 node "${CLAUDE_SKILL_DIR}/../cheaper-model/program/just-api.mjs" spend
 ```
+
+Add `--limit` if the question is about a session limit, a 5-hour limit or a weekly limit. Then the program takes the last limit that was reached and shows what filled its window. If none was reached, it shows the five hours that cost most.
 
 `--days 7` looks at the last week. `--json` gives the same as data. `--folder <path>` reads another configuration folder.
 

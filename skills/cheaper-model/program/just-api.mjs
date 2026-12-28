@@ -50,6 +50,7 @@ const HELP = `Just API ${VERSION}
   just-api spend                    what your main conversation and your subagents in Claude Code cost, and what the
                                     subagents would cost on Haiku 5.5. Reads the transcripts on this machine, calls
                                     no model and sends nothing. --days 30  --folder ~/.claude  --json
+       --limit    you reached your session or weekly limit: which work filled that window
   just-api models [folder]          every Claude model your project names, and until when the Claude API, Amazon Bedrock,
                                     Google Cloud or Microsoft Foundry serve it. Changes nothing, calls no model.
        --days 60  ends with exit code 1 if one is switched off or will be within 60 days  --json
