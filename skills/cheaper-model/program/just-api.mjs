@@ -65,6 +65,8 @@ const HELP = `Just API ${VERSION}
                                     tests every request for that model  --call <tool>  --log requests.jsonl  --port 8787
        --stop refusal               ends answers early, also max_tokens or schema_enforcement_failed, and says whether
                                     your program used the tool call of such an answer
+       --credit 0                   answers that many requests and then as if your credit was used up, to see whether
+                                    your program tells anybody or goes on as if all was well
   just-api explain "<message>"      what an error 400 of the Claude API means and what to change. With a file it reads a log, or
                                     a whole request: every fault in it, and the request put right. Calls no model, sends
                                     nothing.  --write fixed.json  --json
