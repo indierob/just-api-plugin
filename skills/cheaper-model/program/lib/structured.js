@@ -113,10 +113,11 @@ export function outputFaults(schema, { model = 'claude-opus-5-6' } = {}) {
   return { refused: out, notes, ...count, later };
 }
 // The limits of Claude 5.5 and earlier are for a whole request: all strict tools and the output schema together.
-export const LIMITS = { tools: 20, optional: 24, unions: 16 };
-export function overLimit({ tools = 0, optional = 0, unions = 0 }) {
-  return [tools > LIMITS.tools && `Too many strict tools (${tools}). The maximum number of strict tools supported is ${LIMITS.tools}`, optional > LIMITS.optional && `Schemas contains too many optional parameters (${optional}). The limit is ${LIMITS.optional}`,
-    unions > LIMITS.unions && `Schemas contains too many parameters with union types (${unions} parameters with type arrays or anyOf). The limit is ${LIMITS.unions}`].filter(Boolean);
+export const LIMITS = { tools: 20, optional: 24, unions: 16, tools_5_6: 256 };
+export function overLimit({ tools = 0, optional = 0, unions = 0 }, later = false) {
+  const most = later ? LIMITS.tools_5_6 : LIMITS.tools, many = tools > most && `Too many strict tools (${tools}). The maximum number of strict tools supported is ${most}. Try reducing the number of tools marked as strict.`; if (later) return many ? [many] : [];
+  return [many, optional > LIMITS.optional && `Schemas contains too many optional parameters (${optional}), which would make grammar compilation inefficient. Reduce the number of optional parameters in your tool schemas (limit: ${LIMITS.optional}).`,
+    unions > LIMITS.unions && `Schemas contains too many parameters with union types (${unions} parameters with type arrays or anyOf). This causes exponential compilation cost. Reduce the number of nullable or union-typed parameters (limit: ${LIMITS.unions} parameters with unions).`].filter(Boolean);
 }
 
 const stop = t => (/[.!?:]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`), tell = (s, ...say) => { const add = say.filter(Boolean); return add.length ? { ...s, description: [s.description && stop(String(s.description)), ...add].filter(Boolean).join(' ') } : s; };
@@ -157,7 +158,7 @@ function merge(a, b, open) {
 }
 
 // The same schema in the part of JSON Schema that structured outputs take.
-export function fixOutput(input) {
+export function fixOutput(input, { tool = false } = {}) {
   if (!isObj(input)) throw new Error('This is not a JSON schema: a schema is an object such as {"type": "object", "properties": …}.');
   let size = 0; const measure = v => { if (++size > 2e5) throw new Error('This schema is too large to read.'); if (v && typeof v === 'object') for (const k in v) measure(v[k]); }; measure(input);
   const gone = new Set(), root = cleanSchema(input, gone), changes = [], check = [], unpack = [], prompt = [], by_hand = [], loop = cycle(root) || (refsIn(root).has('#') ? ['#'] : null);
@@ -288,7 +289,13 @@ export function fixOutput(input) {
     return tell(o, ...say);
   };
 
-  let { $defs, definitions, ...top } = root; top = fix(top, '');
+  let { $defs, definitions, ...top } = root;
+  // The input of a tool is always an object. Without parameters it is an empty one, and one that takes any key cannot be strict.
+  if (tool && (isMap(top) || !Object.keys(top).length)) {
+    if (isObj(top.additionalProperties) || top.additionalProperties === true || isObj(top.patternProperties)) { hand('', 'This tool takes any key. A strict tool cannot, so leave "strict" out here.'); return { schema: input, changes: [], check, prompt, unpack, by_hand, refused: outputFaults(input).refused }; }
+    top = { ...top, type: 'object', properties: {}, additionalProperties: false }; did('', 'no parameters: now an empty object that is closed'); return { schema: top, changes, check, prompt, unpack, by_hand, refused: outputFaults(top).refused };
+  }
+  top = fix(top, '');
   if (Array.isArray(top.type) && top.type.includes('object')) { top.type = 'object'; did('', 'the whole answer is always an object, never null'); }
   const defs = {}, wanted = [...refsIn(top)];
   for (let ref; (ref = wanted.shift()); ) { const n = /^#\/\$defs\/([^/]+)$/.exec(ref)?.[1], name = n && decodeURIComponent(n.replace(/%(?![0-9a-f]{2})/gi, '%25')).replace(/~1/g, '/').replace(/~0/g, '~'); if (name === undefined || own(defs, name) || !own(rootDefs, name)) continue; defs[name] = fix(rootDefs[name], `$defs.${name}`); wanted.push(...refsIn(defs[name])); }
@@ -354,7 +361,7 @@ export function readOutput(x) {
 export function structured(input, { model = 'claude-opus-5-6', decide = false } = {}) {
   const { found, result } = readOutput(input), parts = [], schemas = new Map(), sum = { tools: 0, optional: 0, unions: 0 }, after = { tools: 0, optional: 0, unions: 0 };
   for (const f of found) {
-    const now = outputFaults(f.schema, { model }), r = fixOutput(f.schema), then = outputFaults(r.schema, { model }), tool = f.name.startsWith('tools') ? 1 : 0;
+    const now = outputFaults(f.schema, { model }), r = fixOutput(f.schema, { tool: f.name.startsWith('tools') }), then = outputFaults(r.schema, { model }), tool = f.name.startsWith('tools') ? 1 : 0;
     for (const [s, x] of [[sum, now], [after, then]]) { s.tools += tool; s.optional += x.optional; s.unions += x.unions; }
     const touched = now.refused.length > 0 || r.changes.length > 0; schemas.set(f, touched ? r.schema : f.schema); f.put(schemas.get(f));
     parts.push({ name: f.name, refused: now.refused, notes: then.notes, changes: r.changes, check: r.check, prompt: r.prompt, unpack: r.unpack, by_hand: r.by_hand, left: then.refused });
@@ -368,7 +375,7 @@ export function structured(input, { model = 'claude-opus-5-6', decide = false } 
     const d = found.map(f => ({ f, ...decideFields(schemas.get(f)) })); d.forEach(x => x.f.put(x.schema));
     decided = { schema: result(), fields: d.flatMap(x => x.fields.map(y => ({ part: x.f.name, ...y }))), over: overLimit({ tools: after.tools, unions: d.reduce((a, x) => a + x.unions, 0) }), room: roomOf(inOne((f, i) => d[i].schema), model) };
   }
-  return { model, parts, limits: later ? [] : overLimit(sum), limits_after: later ? [] : overLimit(after), counts: after, room, ways: waysOut(after_parts, model), earlier: later ? roomOf(after_parts, 'claude-haiku-5-5') : null, fixed, decided };
+  return { model, parts, limits: overLimit(sum, later), limits_after: overLimit(after, later), counts: after, room, ways: waysOut(after_parts, model), earlier: later ? roomOf(after_parts, 'claude-haiku-5-5') : null, fixed, decided };
 }
 
 // Claude 5.5 and earlier write the fields of an output schema and of a strict tool in the order of the schema and cannot go back. An optional field that is passed over is lost,

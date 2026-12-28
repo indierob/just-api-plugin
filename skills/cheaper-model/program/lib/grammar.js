@@ -1,5 +1,5 @@
 // "The compiled grammar is too large": how much room a schema takes in the grammar the Claude API builds from it, and how to make it fit.
-// Anthropic does not publish the limit. We measured it on 28 December 2026 with about 1,000 schemas: https://just-api.ai/claude-compiled-grammar-too-large
+// Anthropic does not publish the limit. We measured it on 28 December 2026 with about 1,200 schemas: https://just-api.ai/claude-compiled-grammar-too-large
 import { nameOf } from './move.js';
 
 const isObj = x => x !== null && typeof x === 'object' && !Array.isArray(x), DEFS = ['$defs', 'definitions'];
@@ -18,10 +18,21 @@ export function weigh(schema, used = new Set(), defs = defsOf(schema)) {
   };
   return inside(schema);
 }
-// In a strict tool, a choice between simple types takes nothing for a field at the top. Strict tools take 5 together and a half each besides their fields. A format counts once in the whole request.
+// In a strict tool, a choice between simple types takes nothing for a field at the top. Strict tools take 5 together (10 up to Claude 4.7) and a half each besides their fields. A format counts once in the whole request.
 const simple = t => typeof t === 'string' ? !['object', 'array'].includes(t) : isObj(t) && !t.$ref && !t.properties && !t.items;
 const weighTool = (s, used) => weigh(s, used) - Object.values(isObj(s?.properties) ? s.properties : {}).reduce((n, x) => n + (isObj(x) && choices(x).length > 1 && choices(x).every(simple) ? choices(x).length / 2 : 0), 0);
-const TOOLS = 5, TOOL = 0.5;
+const TOOL = 0.5;
+// Parameters of a strict tool that hold free text: a string without enum, const, pattern or format, also when it may be null or left out. Only those side by side at the top of the tool, not inside an object or a list.
+// The second limit adds them up over all strict tools, less one for each tool: 37 on Claude 4.8 and later, 34 before. The same schema twice counts once. Numbers, booleans, enums, lists and objects are not counted.
+const freeText = (x, defs, deep = 0) => { if (!isObj(x) || deep > 9) return false; if (x.$ref) return freeText(defs[target(x.$ref)], defs, deep + 1); const plain = !x.enum && x.const === undefined && !x.pattern && !x.format; return plain && ([].concat(x.type ?? []).includes('string') || [...(x.anyOf || []), ...(x.oneOf || [])].some(y => freeText(y, defs, deep + 1))); };
+export const texts = schema => Object.values(isObj(schema?.properties) ? schema.properties : {}).filter(x => freeText(x, defsOf(schema))).length;
+// A pattern that ends in "any text", such as ^.+$ or ^https?://.+$, at the top of a strict tool. Alone it takes 10 to 30 seconds the first time. With five other parameters in the request
+// (Claude 4.7 and earlier: four), or two such patterns and one other, the API says "Schema is too complex". ^.+ without the $ passes, and so does \S+ or [^,]+. In an output schema or inside an object it passes too.
+const plainPattern = p => (typeof p === 'string' ? p.replace(/\\(.)/g, (m, c) => (c === 'n' ? 'N' : '_')).replace(/\n/g, 'N').replace(/\[\^N\]/g, '.').replace(/\[[^\]]*\]/g, 'c') : ''), withPattern = (schema, re) => Object.entries(isObj(schema?.properties) ? schema.properties : {}).filter(([, x]) => isObj(x) && [x, ...choices(x)].some(y => isObj(y) && re.test(plainPattern(y.pattern)))).map(([name]) => name);
+export const dotted = schema => withPattern(schema, /\.[+*]\$$/);
+// Without the $ the first request can still take very long: 20 seconds with five numbers beside it, no answer in 170 seconds in a set of 19 real tools.
+export const slow = schema => withPattern(schema, /\.[+*]/);
+const tooOpen = (dots, others, r) => dots > 2 || (dots === 2 && others > 0) || (dots === 1 && others >= (r.size < 70 ? 4 : 5));
 // How many values the answer could hold if every $ref were written out. The second limit counts these.
 export function spread(schema) {
   const defs = defsOf(schema), go = (s, open) => {
@@ -47,25 +58,27 @@ export function crowded(schema) { // [] when it fits, otherwise the objects with
 }
 
 // size: plain fields that fit in one request. Checked: 72 and 73 on Haiku 5.5, Opus 5.5, Sonnet 5.5, Opus 5, Sonnet 5, Opus 4.8; 73 on Fable 5.2; 68 and 69 on Haiku 4.5, Sonnet 4.6, Opus 4.6, Opus 4.7.
-// tool: plain fields side by side in one strict tool. values: see spread().
+// texts: see texts(). Checked: 37 and 38 on Haiku 5.5, 36 and 38 on Opus 5.5, Sonnet 5.5, Opus 4.8; 34 and 35 on Haiku 4.5, 36 on Opus 4.6. tools: what strict tools take together. values: see spread().
 export function room(model) {
   const id = nameOf(model) || String(model || '');
-  if (/-5-6$/.test(id)) return { size: null, tool: null, values: 496 };
-  return /-4(-[1-7])?$|-3/.test(id) ? { size: 68.5, tool: 34, values: 200 } : { size: 72, tool: 38, values: 215 };
+  if (/-5-6$/.test(id)) return { size: null, texts: null, tools: 5, values: 496 };
+  return /-4(-[1-7])?$|-3/.test(id) ? { size: 68.5, texts: 34, tools: 10.25, values: 200 } : { size: 72, texts: 37, tools: 5, values: 215 };
 }
 export const TOO_LARGE = 'The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas or reduce the number of strict tools.', TOO_COMPLEX = 'Schema is too complex.';
 
 // parts: [{ name, schema, tool }] of one request. Strict tools and the output schema share the room.
 export function roomOf(parts, model) {
   const r = room(model), shared = new Set(), once = () => { const u = new Set(shared); u.add = k => { if (/^(pattern|format) /.test(k)) shared.add(k); return Set.prototype.add.call(u, k); }; return u; };
-  const each = parts.map(p => ({ ...p, weight: p.tool ? weighTool(p.schema, once()) + TOOL : weigh(p.schema, once()), fields: Object.keys(isObj(p.schema?.properties) ? p.schema.properties : {}).length, values: spread(p.schema) })), tools = each.filter(p => p.tool).length, sum = each.reduce((n, p) => n + p.weight, tools ? TOOLS : 0);
+  const each = parts.map(p => ({ ...p, weight: p.tool ? weighTool(p.schema, once()) + TOOL : weigh(p.schema, once()), fields: Object.keys(isObj(p.schema?.properties) ? p.schema.properties : {}).length, texts: p.tool ? texts(p.schema) : 0, values: spread(p.schema), dotted: p.tool ? dotted(p.schema) : [] })), tools = each.filter(p => p.tool).length, sum = each.reduce((n, p) => n + p.weight, tools ? r.tools : 0);
+  const seen = new Set(), text = each.reduce((n, p) => { const k = p.texts && JSON.stringify(p.schema.properties); if (!k || seen.has(k)) return n; seen.add(k); return n + p.texts - 1; }, 0);
+  const dots = each.reduce((n, p) => n + p.dotted.length, 0), open = Boolean(r.size) && tooOpen(dots, each.reduce((n, p) => n + (p.tool ? p.fields : 0), 0) - dots, r);
   const says = [];
   const full = r.size ? parts.flatMap(p => crowded(p.schema).map(x => ({ part: p.name, ...x }))) : [];
   if (r.size && sum > r.size) says.push(TOO_LARGE);
-  else if (full.length || each.some(p => (p.tool && r.tool && p.fields > r.tool) || p.values > r.values)) says.push(TOO_COMPLEX);
+  else if (full.length || open || (r.texts && text > r.texts) || each.some(p => p.values > r.values)) says.push(TOO_COMPLEX);
   // At exactly the limit it went either way
   const edge = Boolean(!says.length && r.size && sum > r.size - 0.5);
-  return { model, size: r.size, tool: r.tool, weight: sum, parts: each.map(({ name, tool, weight, fields, values }) => ({ name, tool: Boolean(tool), weight, fields, values })), refused: says, edge, crowded: full };
+  return { model, size: r.size, weight: sum, texts: { count: text, most: r.texts }, open, parts: each.map(({ name, tool, weight, fields, texts, values, dotted }) => ({ name, tool: Boolean(tool), weight, fields, texts, values, dotted })), refused: says, edge, crowded: full };
 }
 
 // What takes the room: every field at the top, the largest first. Something that several fields share is counted at the first of them.
@@ -123,11 +136,12 @@ export const join = answers => answers.reduce((a, b) => { const mix = (x, y) => 
 export function waysOut(parts, model) {
   const now = roomOf(parts, model); if (!now.refused.length) return { room: now };
   const same = parts.map(p => ({ ...p, ...share(p.schema) })), shared = same.some(p => p.changes.length) ? { parts: same.map(({ name, tool, schema, changes }) => ({ name, tool, schema, changes })), room: roomOf(same, model) } : null, base = shared ? same : parts;
-  // One field for all others: a strict tool takes more fields inside an object than side by side
-  const wrap = now.tool ? parts.filter(p => p.tool && Object.keys(isObj(p.schema?.properties) ? p.schema.properties : {}).length > now.tool).map(p => p.name) : [];
+  // One field for all others: text inside an object is not counted, see texts()
+  const wrap = []; if (now.texts.most) { let n = now.texts.count; for (const p of now.parts.filter(p => p.texts > 1).sort((a, b) => b.texts - a.texts)) { if (n <= now.texts.most) break; wrap.push(p.name); n -= p.texts - 1; } }
   // Without "strict" on the largest tools
   const loosen = [], rest = [...base], fits = () => !roomOf(rest, model).refused.length; for (const t of roomOf(base, model).parts.filter(p => p.tool).sort((a, b) => b.weight - a.weight)) { if (fits()) break; loosen.push(t.name); rest.splice(rest.findIndex(p => p.name === t.name), 1); }
   const form = base.find(p => !p.tool), cut = form && split(form.schema, model);
   const order = now.crowded.map(x => `${x.part === 'output schema' ? '' : `${x.part}: `}${x.at === 'the schema' ? 'The schema' : x.at} has ${x.optional} field${x.optional === 1 ? '' : 's'} that may be left out, and each one doubles the fields behind it.${x.fits ? ' With the optional ones at the end it fits.' : ''} Better: require them all and let them be null.`);
+  if (now.open) order.unshift(...now.parts.flatMap(p => p.dotted.map(n => `${p.name}: the pattern of ${n} ends in “any text”. Leave the pattern out and say the format in the description.`)));
   return { room: now, order, largest: parts.flatMap(p => sections(p.schema).map(x => ({ part: p.name, ...x }))).sort((a, b) => b.weight - a.weight), shared, wrap, loosen, split: cut && cut.parts.length > 1 ? cut : null, left: cut?.left || [] };
 }

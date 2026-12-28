@@ -32,7 +32,7 @@ function badTools(tools) {
 export const NARROW = /output_config\.format\.|output_format\.schema|\(at .*\)$|^Too many strict|^Schemas contains/;
 export const ROOM = /^The compiled grammar is too large|^Schema is too complex/;
 export function schemas(b) {
-  const out = [], notes = [], all = [], sum = { tools: 0, optional: 0, unions: 0 }; let later = true;
+  const out = [], notes = [], all = [], sum = { tools: 0, optional: 0, unions: 0 }; let later = /-5-6$/.test(nameOf(b.model) || '');
   const look = (at, schema) => {
     all.push({ name: at, tool: at.startsWith('tools'), schema });
     const r = outputFaults(schema, { model: b.model }), place = x => (x.at === 'the schema' ? '' : ` (at ${x.at})`); later = r.later; sum.optional += r.optional; sum.unions += r.unions;
@@ -44,7 +44,7 @@ export function schemas(b) {
     for (const k of Object.keys(f)) if (!['type', 'schema'].includes(k)) out.push(`${name}.${k}: Extra inputs are not permitted`);
     if (f.schema !== undefined) look(`${name}.schema`, f.schema);
   }
-  const said = [...out, ...(later ? [] : overLimit(sum))];
+  const said = [...out, ...overLimit(sum, later)];
   return { refused: said.length || !b.model ? said : roomOf(all, b.model).refused, notes };
 }
 

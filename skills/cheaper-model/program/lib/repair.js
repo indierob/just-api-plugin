@@ -43,7 +43,7 @@ export function repairRequest(input, { version, beta } = {}) {
     const r = structured(body, { model: body.model }), format = body.output_config?.format || body.output_format;
     if (r.parts.some(p => p.changes.length)) { const was = body; body = r.fixed; if (!format && was.output_config) body.output_config = was.output_config; }
     for (const p of r.parts) { for (const c of p.changes) did(`${p.name}, ${c.at}`, c.what); for (const c of p.unpack) hand(`${p.name}, ${c.at}`, c.how === 'pairs' ? 'The answer holds a list of { key, value } here. Turn it back into a dictionary.' : 'The answer holds a text with JSON here. Parse it.'); for (const c of p.by_hand) hand(`${p.name}, ${c.at}`, c.what); }
-    for (const m of r.limits_after) hand('the schemas', `${m}. Make fields required, or split the request.`);
+    for (const m of r.limits_after) hand('the schemas', `${m} Make fields required, or split the request.`);
     for (const m of r.ways.room.refused) hand('the schemas', `${m} What takes the room, and the schema in parts that fit: just-api.ai/claude-compiled-grammar-too-large`);
   }
   const name = nameOf(body.model), id = `claude-${name}`, gone = ENDS[name] && Date.parse(ENDS[name]) < Date.now();
