@@ -18,10 +18,11 @@ export const run = (cmd, args, opts = {}) => new Promise(done => execFile(cmd, a
 export const quiet = ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', '-c', 'user.name=just-api', '-c', 'user.email=just-api@localhost', '-c', 'core.quotePath=false', '-c', 'core.autocrlf=false'];
 
 // Reads `git log --numstat` in the format of LOG and keeps commits that changed code and its tests, and not too much.
-export const LOG = '%x01%H%x02%s%x02%b%x02';
+// The separator is a zero byte: git keeps it out of messages, and every other character can be in one.
+export const LOG = '%x00%H%x00%s%x00%b%x00';
+export const entries = log => { const parts = log.split('\0').slice(1); return Array.from({ length: Math.floor(parts.length / 4) }, (_, i) => parts.slice(4 * i, 4 * i + 4)); };
 export function pick(log, { most = 200, files = 8 } = {}) {
-  return log.split('\x01').slice(1).map(part => {
-    const [sha, subject, body, stat] = part.split('\x02');
+  return entries(log).map(([sha, subject, body, stat]) => {
     const changed = stat.trim().split('\n').filter(Boolean).map(l => l.split('\t')).map(([a, d, f]) => ({ file: f, lines: (Number(a) || 0) + (Number(d) || 0), binary: a === '-' }));
     const source = changed.filter(c => isSource(c.file)), tests = changed.filter(c => isTest(c.file));
     // Lines such as "Co-authored-by: …" say nothing about the change.

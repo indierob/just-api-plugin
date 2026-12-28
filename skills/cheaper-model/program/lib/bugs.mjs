@@ -3,7 +3,7 @@
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
-import { isSource, literal, LOG, nice, quiet, run } from './commits.mjs';
+import { entries, isSource, literal, LOG, nice, quiet, run } from './commits.mjs';
 import { bugsHtml } from './report.mjs';
 import { answer, makeReviewer, message, REQUEST, SKIP } from './review.mjs';
 
@@ -50,8 +50,7 @@ Answer with JSON only: {"names": [the numbers of those remarks]}`;
 
 // Commits that say they repair something, and that change only a few lines of code.
 export function fixes(log, { most = 20, files = 3 } = {}) {
-  return log.split('\x01').slice(1).map(part => {
-    const [sha, subject, body, stat] = part.split('\x02');
+  return entries(log).map(([sha, subject, body, stat]) => {
     const changed = stat.trim().split('\n').filter(Boolean).map(l => l.split('\t')).map(([a, d, f]) => ({ file: f, added: Number(a) || 0, gone: Number(d) || 0 }));
     const source = changed.filter(c => isSource(c.file) && c.gone);
     return { sha, subject, body: clean(body), source: source.map(c => c.file), gone: source.reduce((s, c) => s + c.gone, 0) };
@@ -115,7 +114,7 @@ export async function bugs({ VERSION, FREE, choose, claude, fail, flag, licensed
     const sha = await origin(git, c, ignore);
     if (!sha || seen.has(sha)) continue;
     seen.add(sha);
-    const [head, stat] = (await git(['show', '--no-renames', '--numstat', '--format=%H%x02%s%x02%b%x02%P%x02%ct%x03', sha, '--'])).out.split('\x03'), [, subject, body, parents, time] = head.split('\x02');
+    const [, subject, body, parents, time, stat] = (await git(['show', '--no-renames', '--numstat', '--format=%H%x00%s%x00%b%x00%P%x00%ct%x00', sha, '--'])).out.split('\0');
     const size = stat.trim().split('\n').map(l => l.split('\t')).filter(([, , f]) => f && isSource(f)).reduce((s, [a, d]) => s + (Number(a) || 0) + (Number(d) || 0), 0);
     if (!parents || parents.includes(' ') || size > lines) continue;
     const diff = async x => (await git(['show', '--format=', '--no-renames', x, '--', '.', ...SKIP])).out, change = await diff(sha), repair = await diff(c.sha);

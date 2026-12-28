@@ -13,6 +13,8 @@ just-api demo
 
 The demo runs five support tasks of an example shop, three times on each model, and writes `report.html` in the current folder.
 
+`just-api help` lists every command, and `just-api bugs --help` explains one.
+
 ## Test your own agent
 
 ```
