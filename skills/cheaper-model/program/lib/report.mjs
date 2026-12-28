@@ -24,10 +24,10 @@ export function html(r) {
 ${CSS}
 </style></head><body>
 <small>${esc(r.test)}, ${esc(r.date.slice(0, 10))}</small><h1>${esc(h.title)}</h1>
-<p>${h.saving ? `If each task ran equally often, moving ${h.after < h.all ? 'them' : 'it'} would cut the model cost by ${h.saving}%: from ${money(h.all)} to ${money(h.after)} for 1,000 rounds of all ${r.verdicts.length} tasks.` : `Model cost today for 1,000 rounds of all tasks: ${money(h.all)}.`} Each task ran ${r.runs_per_task} times on each model, on a copy of the API.</p>
+<p>${h.saving ? `If each task ran equally often, moving ${h.after < h.all ? 'them' : 'it'} would cut the model cost by ${h.saving}%: from ${money(h.all)} to ${money(h.after)} for 1,000 rounds of all ${r.verdicts.length} tasks.` : h.all ? `Model cost today for 1,000 rounds of all tasks: ${money(h.all)}.` : ''} Each task ran ${r.runs_per_task} times on each model, on a copy of the API.</p>
 <div class="scroll"><table><thead><tr><th>Task</th><th>${S}</th><th>${L}</th><th>Verdict</th></tr></thead><tbody>
 ${r.verdicts.map(v => `<tr><td>${esc(v.task)}</td><td class="n">${v.small.right ?? '?'}/${v.small.runs}<br><small>${money(v.small.cost)}</small></td><td class="n">${v.large.right ?? '?'}/${v.large.runs}<br><small>${money(v.large.cost)}</small></td><td><b style="color:${COLOR[v.verdict]}">${NAME[v.verdict]}</b></td></tr>`).join('\n')}
-</tbody></table></div><small>Right outcomes, and model cost per 1,000 requests at list prices, as Claude Code reports it. Your own caching and prompt length change the cost</small>
+</tbody></table></div><small>Right outcomes, and model cost per 1,000 requests at list prices${r.priced_by ? '' : ', as Claude Code reports it'}. Your own caching and prompt length change the cost</small>
 ${r.notes.length ? `<h3>Notes on this test</h3><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
 ${r.verdicts.map(v => `<section><h2>${esc(v.task)}</h2><b class="v" style="color:${COLOR[v.verdict]}">${NAME[v.verdict]}</b><p>${esc(v.reason)}</p>${v.large.errors + v.small.errors ? `<p>${v.large.errors + v.small.errors} runs ended with an error and are not counted.</p>` : ''}
 <h3>The request</h3><blockquote>${esc(v.request)}</blockquote>${v.expected ? `<h3>The right outcome</h3>${outcomeOf(v)}<small>From ${esc(v.expected_from)}${v.expected_from === 'test file' ? '' : '. Check that it is right before you move this task'}</small>` : ''}

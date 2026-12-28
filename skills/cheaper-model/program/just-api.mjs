@@ -25,25 +25,30 @@ import { regress } from './lib/regress.mjs';
 import { review } from './lib/review.mjs';
 import { html } from './lib/report.mjs';
 import { spend } from './lib/spend.mjs';
+import { isOpenAI, lifeOf, priceOf, readModel, talk } from './lib/openai.mjs';
+import { CALLS, voiceAgent } from './lib/voice.mjs';
 
 const SELF = fileURLToPath(import.meta.url), HERE = dirname(SELF), VERSION = JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8')).version;
 const HELP = `Just API ${VERSION}
 
   just-api demo                     try it on the example shop. About $0.30 of Claude usage
-  just-api init <document>          draft a test from an OpenAPI document or a list of tool definitions
+  just-api init <document>          draft a test from an OpenAPI document, a list of tool definitions,
+                                    or a phone agent as Retell, Vapi or ElevenLabs return it
        --instructions <file>        your agent's own instructions (its system prompt)
        --about "<text>"             what your agent does, if you have no instructions at hand
   just-api run [test.json]          run every task on both models and write the report
        --runs 5  --large sonnet  --small haiku  --max-cost 5  --parallel 6  --only "<task name>"
        add an effort level to a model with a colon: --small haiku:high
        --from claude-haiku-4-5 --to claude-haiku-5-5 compares an old model with a new one
+       --from openai:gpt-4.1 --to openai:gpt-6-luna works too, with your OPENAI_API_KEY and without Claude Code.
+       chat:<model> uses Chat Completions, also of another provider: set OPENAI_BASE_URL
   just-api improve [test.json]      after a run: find the sentence that the small model was missing in your
                                     instructions or call descriptions, and test it, also on cases it has not seen
        --rounds 3  --writer sonnet  --runs 5  --max-cost 5
   just-api test [test.json]         after a change of the model, the instructions, the tools or your code: does the agent still
                                     do the right thing? Compares with the version you accepted, names the change that did it,
                                     and ends with exit code 1 when a task got worse (2: the test could not run)
-       --save     accept this version. Writes accepted.json, commit it   --model claude-haiku-5-5
+       --save     accept this version. Writes accepted.json, commit it   --model claude-haiku-5-5 or openai:gpt-4.1
        --agent "<command>"  test your own program, in any language and with any model, in place of Claude Code
        --runs 5  --max-cost 5  --always (also when nothing has changed)  --strict  --list  --json
        --lines    takes one line at a time out of the instructions, and says which lines no task protects
@@ -101,6 +106,7 @@ const HELP = `Just API ${VERSION}
   just-api trial                    everything without limits for 14 days, free, without an account
 
 The test file defaults to just-api.json. You need Node 20 or later and Claude Code, signed in or with ANTHROPIC_API_KEY.
+For OpenAI models you need OPENAI_API_KEY instead.
 Without a license, a run covers the first 2 tasks of your test, 2 commits or 2 bugs. Licenses: https://just-api.ai/runner`;
 // What to say when a run stops at the free limit. A machine whose free key has ended is not offered another.
 const needs = l => 'need a license, $99 once: https://just-api.ai/runner' + (l.why ? '' : '\nOr take the limit away for 14 days, free and without an account: just-api trial');
@@ -236,11 +242,12 @@ async function runTask({ test, task, model }) {
   });
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   const mcp = JSON.stringify({ mcpServers: { api: { command: process.execPath, args: [SELF, '__bridge'], env: { COPY_URL: `http://127.0.0.1:${server.address().port}` } } } });
-  const system = [test.instructions || 'You are an operations agent.', 'A system reminder may name an email address or a date. That is the machine running this session, not the person in the request and not your clock. Never use it, never compare it with the request, and never mention it.', `You act only through the ${test.api ? 'http_request tool, which calls the API described below. Authentication is already handled' : 'tools you are given'}. Nobody is available to answer questions, so decide and finish the task.`, 'End your last message with a line "ANSWER: <value>": the value you were asked for, or DONE. Write nothing after it.', test.api ? 'OpenAPI document:\n' + JSON.stringify(test.source) : ''].filter(Boolean).join('\n\n');
+  const system = [test.instructions || 'You are an operations agent.', ...(isOpenAI(model) ? [] : ['A system reminder may name an email address or a date. That is the machine running this session, not the person in the request and not your clock. Never use it, never compare it with the request, and never mention it.']), `You act only through the ${test.api ? 'http_request tool, which calls the API described below. Authentication is already handled' : 'tools you are given'}. Nobody is available to answer questions, so decide and finish the task.`, 'End your last message with a line "ANSWER: <value>": the value you were asked for, or DONE. Write nothing after it.', test.api ? 'OpenAPI document:\n' + JSON.stringify(test.source) : ''].filter(Boolean).join('\n\n');
   const started = Date.now();
   let res;
   for (let attempt = 0; attempt < 2; attempt++) {
-    res = await claude(['-p', ...choose(model), '--system-prompt', system, '--mcp-config', mcp, '--strict-mcp-config', '--tools', '', '--allowedTools', 'mcp__api'], { input: task.request + fresh() });
+    res = isOpenAI(model) ? await talk({ model, system, input: task.request + fresh(), tools, call: async (name, args) => (test.api ? copy.http(args) : copy.tool(name, args)) })
+      : await claude(['-p', ...choose(model), '--system-prompt', system, '--mcp-config', mcp, '--strict-mcp-config', '--tools', '', '--allowedTools', 'mcp__api'], { input: task.request + fresh() });
     if (!res.is_error || copy.calls.length) break;
   }
   server.close();
@@ -301,7 +308,7 @@ function judge(test, results, models) {
     const of = m => results.filter(r => r.task === t.name && r.model === m), ok = m => of(m).filter(r => !r.error);
     const exp = t.expected || agreed(t, ok(models.large));
     const right = r => !!extras(t, exp, r, ops);
-    const side = m => { const v = ok(m), good = exp ? v.filter(r => right(r)) : []; return { model: m, right: exp ? good.length : null, runs: v.length, errors: of(m).length - v.length, cost: v.length ? v.reduce((s, r) => s + (r.cost || 0), 0) / v.length : null }; };
+    const side = m => { const v = ok(m), good = exp ? v.filter(r => right(r)) : []; return { model: m, right: exp ? good.length : null, runs: v.length, errors: of(m).length - v.length, cost: v.some(r => r.cost != null) ? v.reduce((s, r) => s + (r.cost || 0), 0) / v.length : null }; };
     const large = side(models.large), small = side(models.small), bad = exp ? ok(models.small).filter(r => !right(r)) : [], added = exp ? ok(models.small).map(r => extras(t, exp, r, ops)).filter(x => x?.length) : [];
     const early = list => [...new Set(list.flatMap(r => r.calls.filter(c => c.cut && !r.calls.some(x => x.call === c.call && x.next_page)).map(c => c.call)))];
     const badLarge = exp ? ok(models.large).filter(r => !right(r)) : [], cut = early(bad), cutLarge = early(badLarge), other = badLarge.length === large.runs && large.runs > 1 ? agreed(t, badLarge) : null;
@@ -389,18 +396,19 @@ async function cmdRun(file, over = {}) {
   if (![runs, parallel, cap].every(Number.isFinite)) fail('--runs, --parallel and --max-cost must be numbers.');
   const jobs = [];
   for (let i = 0; i < runs; i++) for (const task of tasks) for (const model of [models.small, models.large]) jobs.push({ test, task, model });
-  console.log(`${tasks.length} tasks, ${runs} runs each on ${models.small} and ${models.large}. Stops starting new runs at $${cap} of Claude usage.`);
+  console.log(`${tasks.length} tasks, ${runs} runs each on ${models.small} and ${models.large}. Stops starting new runs at $${cap} of ${usageOf(models)}.`);
   const { results, spent, stopped } = await work(jobs, { parallel, cap });
   if (results.every(r => r.error)) fail(`\nEvery run failed. First error: ${results[0].error}`);
   finish({ test, results, models, runs, spent, stopped, left });
 }
 
+const usageOf = models => (Object.values(models).some(isOpenAI) ? 'model usage' : 'Claude usage');
 function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
   // The runs are paid for, so they are saved before anything else.
   const out = f => join(test.out || test.base, named(test.path, f));
   writeFileSync(out('report-runs.json'), JSON.stringify(results));
   const verdicts = judge(test, results, models), notes = [...new Set(results.flatMap(r => r.notes))];
-  const odd = [...new Set(results.filter(r => !r.error).flatMap(r => r.served.filter(s => !s.includes(r.model.replace(/^claude-/, '').split(/[-:]/)[0]))))];
+  const odd = [...new Set(results.filter(r => !r.error).flatMap(r => r.served.filter(s => !s.includes(isOpenAI(r.model) ? readModel(r.model).id.split('/').at(-1) : r.model.replace(/^claude-/, '').split(/[-:]/)[0]))))];
   if (odd.length) notes.push(`Some runs also used ${odd.join(', ')}. Compare costs with care.`);
   // Above 100,000 prompt tokens Haiku 5.5 has a second price. A tool list that is a little too long makes every request cost five times as much.
   for (const m of [models.small, models.large]) {
@@ -409,9 +417,14 @@ function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
   }
   const longest = Math.max(0, ...results.filter(r => r.served.some(s => s.includes('haiku-5-5'))).map(r => r.tokens || 0));
   if (longest > 1e5) notes.push(`The prompts of Haiku 5.5 reached ${longest.toLocaleString('en-US')} tokens. Above 100,000 tokens each token costs five times as much. Leave out tools this agent does not need, with "calls" in the test file, and run the test again.`);
+  for (const m of new Set(Object.values(models).filter(isOpenAI))) {
+    const l = lifeOf(m);
+    if (l) notes.push(l.say);
+    if (process.env.OPENAI_BASE_URL || !priceOf(readModel(m).id)) notes.push(`The price of ${m} is not known here, so its cost is missing and --max-cost does not stop its runs.`);
+  }
   if (stopped) notes.push(`Stopped at $${spent.toFixed(2)}, before all runs were done. Raise --max-cost to finish.`);
   if (left) notes.push(`${left} more ${left === 1 ? 'task' : 'tasks'} of the test file ${left === 1 ? 'was' : 'were'} not run. The free version runs the first ${FREE}. A license covers all tasks and agents of your company, $99 once: https://just-api.ai/runner. The command just-api trial takes the limit away for 14 days, free.`);
-  const report = { made_with: `Just API ${VERSION}`, date: new Date().toISOString(), test: test.name || 'My agent', models, runs_per_task: runs, spent_usd: Math.round(spent * 10000) / 10000, verdicts, notes };
+  const report = { made_with: `Just API ${VERSION}`, date: new Date().toISOString(), test: test.name || 'My agent', models, ...(Object.values(models).some(isOpenAI) && { priced_by: 'OpenAI' }), runs_per_task: runs, spent_usd: Math.round(spent * 10000) / 10000, verdicts, notes };
   writeFileSync(out('report.json'), JSON.stringify(report, null, 1));
   writeFileSync(out('report.html'), html(report));
   const money = c => (c == null ? 'n/a' : '$' + (c * 1000).toFixed(2));
@@ -420,7 +433,8 @@ function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
   for (const n of notes) console.log('Note: ' + n);
   if (verdicts.some(v => v.expected && v.expected_from !== 'test file')) console.log(`\nSome right outcomes were taken from the runs of ${models.large}. Read them in the report. If they are right, run: just-api accept`);
   if (verdicts.some(v => v.expected && v.small.right < v.small.runs)) console.log(`\nTo find what your instructions leave open for ${models.small}, run: just-api improve${basename(test.path) === 'just-api.json' ? '' : ' ' + basename(test.path)}`);
-  console.log(`\nReport: ${out('report.html')}\nClaude usage: $${spent.toFixed(2)}`);
+  const u = usageOf(models);
+  console.log(`\nReport: ${out('report.html')}${results.some(r => r.cost != null) ? `\n${u[0].toUpperCase() + u.slice(1)}: $${spent.toFixed(2)}` : ''}`);
 }
 
 // Judges the runs of the last test again, after a change to the expected outcomes. Costs nothing.
@@ -454,9 +468,22 @@ const DRAFT = readFileSync(join(HERE, 'lib/draft.txt'), 'utf8').trim();
 async function cmdInit(where) {
   const out = abs(flag('out', 'just-api.json'));
   if (existsSync(out)) fail(`${out} exists already. Rename it or pass --out <file>.`);
-  const doc = await read(where), isApi = !!doc.paths, source = isApi ? doc : Array.isArray(doc) ? doc : doc.tools || doc.result?.tools;
-  if (!source) fail('This is neither an OpenAPI document nor a list of tool definitions.');
-  const instrFile = flag('instructions'), instructions = instrFile ? readFileSync(abs(instrFile), 'utf8') : '', about = flag('about', '');
+  let doc = await read(where), instrFile = flag('instructions'), about = flag('about', '');
+  const phone = voiceAgent(doc);
+  if (phone?.stop) fail(phone.stop);
+  if (phone) {
+    if (!phone.tools.length) fail(`This ${phone.from} agent has no tool that changes or looks up anything, so there is no outcome to compare.${phone.notes.map(n => `\n- ${n}`).join('')}`);
+    const base = join(dirname(out), 'agent');
+    for (const f of [`${base}-tools.json`, `${base}-prompt.txt`]) if (existsSync(f)) fail(`${f} exists already. Rename it first.`);
+    doc = { tools: phone.tools }; where = `${base}-tools.json`;
+    writeFileSync(where, JSON.stringify(doc, null, 2) + '\n');
+    if (!instrFile) writeFileSync(instrFile = `${base}-prompt.txt`, phone.prompt + '\n');
+    about = [about, CALLS].filter(Boolean).join('\n');
+    console.log(`Read a ${phone.from} agent with ${phone.tools.length} tool${phone.tools.length > 1 ? 's' : ''}: ${phone.tools.map(t => t.name).join(', ')}.\n${phone.notes.map(n => `- ${n}\n`).join('')}Its prompt is now in ${instrFile}, its tools in ${where}.\n`);
+  }
+  const isApi = !!doc.paths, source = isApi ? doc : Array.isArray(doc) ? doc : doc.tools || doc.result?.tools;
+  if (!source) fail('This is neither an OpenAPI document, nor a list of tool definitions, nor an agent of Retell, Vapi or ElevenLabs.');
+  const instructions = instrFile ? readFileSync(abs(instrFile), 'utf8') : '';
   if (!instructions && !about) fail('Say what your agent does: --instructions <file> or --about "<text>".');
   const ops = operations(source), short = s => JSON.stringify(s, (k, v) => (k === 'example' || k === 'examples' || k === 'xml' ? undefined : v))?.slice(0, 900);
   const listed = ops.map(o => {
@@ -470,15 +497,17 @@ async function cmdInit(where) {
   console.log(`Reading ${ops.length} calls and drafting a test with ${flag('large', 'sonnet')}. This takes a minute or two.`);
   let prompt = `${DRAFT}\n\nWhat the agent does:\n${about || '(see its instructions)'}\n\nThe agent's instructions:\n${instructions || '(none given: write short ones in "instructions", with the rules your tasks rely on)'}\n\nCalls:\n${text}`, spent = 0;
   for (let attempt = 1; ; attempt++) {
-    const res = await claude(['-p', ...choose(flag('large', 'sonnet')), '--tools', '', '--system-prompt', 'You write test files. You answer with one JSON object and nothing else.'], { input: prompt, timeout: 420000 });
+    const writer = flag('large', 'sonnet'), role = 'You write test files. You answer with one JSON object and nothing else.';
+    const res = isOpenAI(writer) ? await talk({ model: writer, system: role, input: prompt, timeout: 420000 }) : await claude(['-p', ...choose(writer), '--tools', '', '--system-prompt', role], { input: prompt, timeout: 420000 });
     spent += res.total_cost_usd || 0;
-    if (res.is_error) fail(`Claude answered with an error: ${res.result}`);
+    if (res.is_error) fail(`${isOpenAI(writer) ? 'The model' : 'Claude'} answered with an error: ${res.result}`);
     try {
       const raw = String(res.result), t = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
       const own = instructions ? '@' + abs(instrFile) : t.instructions || about;
       const file = { name: t.name, ...(isApi ? { api: /^https?:/.test(where) ? where : abs(where) } : { tools: /^https?:/.test(where) ? where : abs(where) }), calls: t.calls, instructions: own.startsWith('@') ? '@' + relative(dirname(out), own.slice(1)) : own, data: t.data, rules: t.rules || {}, tasks: t.tasks };
       const missing = (t.calls || []).filter(c => !ops.some(o => o.id === c));
       if (missing.length) throw new Error(`These calls do not exist: ${missing.join(', ')}`);
+      link(file, operations(isApi ? trim(doc, t.calls) : source, file.rules));
       operations(isApi ? trim(doc, t.calls) : source, t.rules || {});
       const problems = proof(file, isApi ? trim(doc, t.calls) : source);
       if (problems.length) throw new Error(problems.join('\n'));
@@ -493,6 +522,27 @@ async function cmdInit(where) {
   }
 }
 const relative = (from, to) => (to.startsWith(from + '/') ? to.slice(from.length + 1) : to);
+
+// move_visit(visit_id, slot_id) gives the visit the day of the new slot. Without that, an agent that looks afterwards sees the old day and tries again.
+const OWN = /^(id|name|title|label|status|state|description|notes?|email|phone|created\w*|updated\w*)$/i;
+function link(file, ops) {
+  const data = Object.fromEntries(Object.entries(file.data || {}).filter(([, v]) => Array.isArray(v)));
+  for (const op of ops) {
+    if (!['create', 'update', 'action'].includes(op.kind)) continue;
+    const given = new Set(Object.keys(op.body?.properties || {})), seen = new Set((data[op.on] || []).flatMap(r => Object.keys(r))), writes = (file.tasks || []).flatMap(t => t.expected?.writes || []).filter(w => w.call === op.id);
+    for (const name of new Set(writes.flatMap(w => Object.keys(w.with || {})))) {
+      if (name === op.key || op.set_by?.[name]) continue;
+      const values = new Set(writes.map(w => w.with?.[name]).filter(v => ['string', 'number'].includes(typeof v)));
+      for (const [on, rows] of Object.entries(data)) {
+        const id = on !== op.on && ['id', name].find(k => rows.some(r => values.has(r[k])));
+        if (!id) continue;
+        const shared = [...new Set(rows.flatMap(r => Object.keys(r)))].filter(f => f !== id && seen.has(f) && !given.has(f) && !OWN.test(f) && !/_id$/i.test(f));
+        if (shared.length) file.rules = { ...file.rules, [op.id]: { ...file.rules[op.id], set_by: { ...file.rules[op.id]?.set_by, [name]: Object.fromEntries(rows.filter(r => r[id] !== undefined).map(r => [r[id], Object.fromEntries(shared.filter(f => f in r).map(f => [f, r[f]]))])) } } };
+        break;
+      }
+    }
+  }
+}
 
 // Plays the expected changes against the copy, so that a draft whose own answer is impossible never reaches a run.
 function proof(file, source) {

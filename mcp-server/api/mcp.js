@@ -106,6 +106,7 @@ export const tools = [
 const RESULTS = {
   measured: 'December 2026, on simulated APIs of companies we invented, and for the coding row on copies of two real projects. Outcomes were checked in code. Costs are US dollars per 1,000 requests, as reported by the agent runner. Repeats of a request shared part of the prompt cache: separate conversations cost about 14% more on Haiku 5.5 and 31% more on Sonnet 5.6.',
   results: [
+    { task: '12 phone calls to a heating firm: visits booked, moved or cancelled, or a message taken, the call so far given as text', haiku_5_5: { right: '60 of 60', cost: 0.67 }, sonnet_5_6: { right: '60 of 60', cost: 11.39 } },
     { task: '12 order emails to a wholesaler: small orders booked, the rest sent for approval, two orders in one email', haiku_5_5: { right: '56 of 60', cost: 0.81 }, sonnet_5_6: { right: '60 of 60', cost: 13.96 } },
     { task: '24 support requests with a written policy: refunds, returns, cancellations, address changes, handoffs', haiku_5_5: { right: '120 of 120', cost: 1.54 }, sonnet_5_6: { right: '120 of 120', cost: 23.49 } },
     { task: 'ten short jobs (label, yes or no, JSON, SQL, reply and others) with a max_tokens that fits only the answer, not the thinking', haiku_5_5: { right: '128 of 200 complete' }, sonnet_5_6: { right: '102 of 120 complete' }, miss: 'The rest came back empty or cut off. With max_tokens 16,000 all were complete, at no extra cost.', details: 'https://just-api.ai/claude-empty-response' },

@@ -281,7 +281,7 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
     // A trial call, such as confirm: false or dry_run: true, changes nothing.
     const trial = op.reads || Object.entries(input).some(([k, v]) => (/^confirm(ed)?$/.test(snake(k)) && v === false) || (/^(dry_?run|preview|simulate|validate_?only|test_?mode)$/.test(snake(k)) && v === true));
     if (op.kind === 'create' && trial) return { status: 200, trial, body: { preview: true, ...clone(op.tool ? input : body || {}) } };
-    if (op.kind === 'create') { const row = { id: newId(op.on), ...parents, ...clone(op.tool ? input : body || {}), ...(op.set || {}) }; rows.push(row); return { status: 201, body: row }; }
+    if (op.kind === 'create') { const row = { id: newId(op.on), ...parents, ...clone(op.tool ? input : body || {}), ...(op.set || {}) }; for (const [name, by] of Object.entries(op.set_by || {})) if (by[input?.[name]]) Object.assign(row, clone(by[input[name]])); rows.push(row); return { status: 201, body: row }; }
     // get_balance and get_account name no record: there is only one.
     const row = wanted === undefined ? (op.kind === 'get' && !key && rows.length === 1 ? rows[0] : undefined) : rows.find(r => Object.entries(r).some(([k, v]) => (k === key || snake(k) === snake(key) || k === 'id' || k === op.match?.[key]) && String(v) === String(wanted)));
     if (!row) {

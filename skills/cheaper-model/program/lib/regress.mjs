@@ -6,6 +6,7 @@ import http from 'node:http';
 import { join } from 'node:path';
 import { createCopy, operations } from './api.mjs';
 import { refusals } from './refuse.js';
+import { isOpenAI, lifeOf } from './openai.mjs';
 import { nameOf, statusOf } from './status.js';
 
 // ---------- numbers ----------
@@ -186,10 +187,13 @@ export async function regress(file, cli) {
   const old = known && { ...test, ...known, data: expand(known.data) };
   const changed = known ? parts(known, raw) : [], tested = known ? testChanges(known, raw) : [];
   // The checks that need no model come first.
-  const faults = (t, m) => (!Array.isArray(t.source) ? [] : refusals({ model: m, max_tokens: 1024, messages: [{ role: 'user', content: 'x' }], tools: t.source.map(x => x.function || x).map(x => ({ name: x.name, description: x.description, input_schema: x.input_schema || x.inputSchema || x.parameters || { type: 'object' } })) }).filter(f => /tool/i.test(f.message)).map(f => f.message.replace(/^tools\.(\d+)/, (_, i) => `The call ${nameOfTool(t.source[i])}: tools.${i}`)));
+  const faults = (t, m) => (!Array.isArray(t.source) || isOpenAI(m) ? [] : refusals({ model: m, max_tokens: 1024, messages: [{ role: 'user', content: 'x' }], tools: t.source.map(x => x.function || x).map(x => ({ name: x.name, description: x.description, input_schema: x.input_schema || x.inputSchema || x.parameters || { type: 'object' } })) }).filter(f => /tool/i.test(f.message)).map(f => f.message.replace(/^tools\.(\d+)/, (_, i) => `The call ${nameOfTool(t.source[i])}: tools.${i}`)));
   const s = model && nameOf(model) ? statusOf(model) : null, notes = [], stops = [];
   if (s?.state === 'off' || s?.state === 'wrong') stops.push(s.say.replace(/`/g, ''));
   else if (s?.state === 'soon') notes.push(s.say.replace(/`/g, ''));
+  const life = isOpenAI(model) ? lifeOf(model) : null, gone = !agent && known?.model && (isOpenAI(known.model) ? lifeOf(known.model)?.off : statusOf(known.model).state === 'off'), usage = [model, known?.model].some(isOpenAI) ? 'Model usage' : 'Claude usage';
+  if (life) (life.off ? stops : notes).push(life.say);
+  if (gone && model !== known.model) notes.push(`${known.model} no longer answers, so only the runs you saved on ${known.date.slice(0, 10)} are compared.`);
   if (model) { const was = new Set(known ? faults(known, known.model) : []); for (const f of faults(test, model)) (was.has(f) || !known ? notes : stops).push(`The Claude API refuses a request with this tool. ${f}`); }
 
   let tasks = test.tasks, left = 0;
@@ -226,7 +230,7 @@ export async function regress(file, cli) {
     for (const r of results) console.log(`${String(r.right).padStart(3)}/${r.runs}  ${r.task}${r.expected === null ? '  The runs did not agree. Write the right outcome into the test file.' : ''}`);
     for (const t of tasks) { const e = t.expected || results.find(r => r.task === t.name).expected, bad = e && all.find(r => r.task === t.name && !r.error && (r.crash || !extras(t, e, r, ops))); if (bad) console.log(`\n${t.name}: ${bad.crash || why(t, e, bad).slice(0, 3).join(' ')}`); }
     for (const n of [...stops, ...notes]) console.log('Note: ' + n);
-    console.log(`\nAccepted, in ${path}. Commit this file. After each change run: just-api test${costs.length ? `\nClaude usage: $${spent.toFixed(2)}` : ''}`);
+    console.log(`\nAccepted, in ${path}. Commit this file. After each change run: just-api test${costs.length ? `\n${usage}: $${spent.toFixed(2)}` : ''}`);
     if (json) print(JSON.stringify({ accepted: path, results }, null, 1));
     return;
   }
@@ -253,7 +257,7 @@ export async function regress(file, cli) {
     const text = [`# ${headline}`, `${r.test} on ${model}, ${r.date.slice(0, 10)}. One line at a time was taken out of the instructions.`,
       needed.length ? `## A task fails without these lines\n\n${needed.map(x => `- ${x.line}: \`${x.text.trim()}\`\n${x.tasks.map(t => `  - ${t.task}: ${t.right} of ${t.runs} right without it`).join('\n')}`).join('\n')}` : '',
       idle.length ? `## No task noticed that these lines were gone\n\n${idle.map(x => `- ${x.line}: \`${x.text.trim()}\``).join('\n')}\n\nEither ${model} does not need the line, or no task tests it. If the line matters, add a task that fails without it.` : '',
-      notes.length ? `Notes:\n\n${notes.map(n => '- ' + n).join('\n')}` : '', `Claude usage: $${spent.toFixed(2)}. Made with [${r.made_with}](https://just-api.ai/agent-regression-test).`].filter(Boolean).join('\n\n') + '\n';
+      notes.length ? `Notes:\n\n${notes.map(n => '- ' + n).join('\n')}` : '', `${usage}: $${spent.toFixed(2)}. Made with [${r.made_with}](https://just-api.ai/agent-regression-test).`].filter(Boolean).join('\n\n') + '\n';
     writeFileSync(at('test-lines.json'), JSON.stringify(r, null, 1)); writeFileSync(at('test-lines.md'), text);
     console.log(`\n${text}\nReport: ${at('test-lines.md')}`);
     if (json) print(JSON.stringify(r, null, 1));
@@ -268,9 +272,9 @@ export async function regress(file, cli) {
     if (json) print(JSON.stringify(r, null, 1));
     process.exitCode = r.exit;
   };
-  const base = { made_with: `Just API ${VERSION}`, date: new Date().toISOString(), test: test.name || 'My agent', accepted_on: known.date, model: model ?? undefined, changes };
-  if (stops.length) { for (const x of stops) console.log('STOP  ' + x); console.log('\nNo run was started, because Claude would refuse every request.'); return report({ ...base, headline: 'Claude would refuse this version', exit: 1, stops, tasks: [], notes, spent_usd: 0 }); }
-  if (!agent && !changes.length && !has('always')) { for (const n of notes) console.log('Note: ' + n); console.log('No runs needed. Claude usage: $0.00. To test anyway: --always'); return report({ ...base, headline: 'Nothing has changed', exit: 0, stops, tasks: [], notes, spent_usd: 0 }); }
+  const base = { made_with: `Just API ${VERSION}`, date: new Date().toISOString(), test: test.name || 'My agent', accepted_on: known.date, model: model ?? undefined, changes, usage };
+  if (stops.length) { for (const x of stops) console.log('STOP  ' + x); console.log('\nNo run was started, because ' + (life?.off ? 'this model no longer answers.' : 'Claude would refuse every request.')); return report({ ...base, headline: life?.off ? 'This model no longer answers' : 'Claude would refuse this version', exit: 1, stops, tasks: [], notes, spent_usd: 0 }); }
+  if (!agent && !changes.length && !has('always')) { for (const n of notes) console.log('Note: ' + n); console.log('No runs needed. ' + usage + ': $0.00. To test anyway: --always'); return report({ ...base, headline: 'Nothing has changed', exit: 0, stops, tasks: [], notes, spent_usd: 0 }); }
 
   console.log(`${tasks.length} tasks, ${runs} runs each ${agent ? 'with your program' : 'on ' + model}${guess}. More only for tasks that go wrong.`);
   await go(times(runs, () => tasks.map(t => job('now', now, t))));
@@ -294,8 +298,8 @@ export async function regress(file, cli) {
   };
   // A task that never went right, neither before nor now, needs no more runs.
   const suspects = tasks.filter(t => { const n = count(t, 'now'); return n.runs && n.right < n.runs && verdict(t) !== 'before'; });
-  if (suspects.length) console.log(`\n${suspects.length === 1 ? 'One task' : suspects.length + ' tasks'} went wrong at least once. Running ${suspects.length === 1 ? 'it' : 'them'} ${more} more times${!agent && differs ? ', and the version you accepted as well' : ''}.`);
-  const again = list => times(more, () => list.flatMap(t => [job('now', now, t), ...(!agent && differs && !isNew(t) ? [job('accepted', old, oldTask(t))] : [])]));
+  if (suspects.length) console.log(`\n${suspects.length === 1 ? 'One task' : suspects.length + ' tasks'} went wrong at least once. Running ${suspects.length === 1 ? 'it' : 'them'} ${more} more times${!agent && differs && !gone ? ', and the version you accepted as well' : ''}.`);
+  const again = list => times(more, () => list.flatMap(t => [job('now', now, t), ...(!agent && differs && !gone && !isNew(t) ? [job('accepted', old, oldTask(t))] : [])]));
   await go(again(suspects));
   const open = suspects.filter(t => verdict(t) === 'unclear');
   if (open.length) { console.log(`\nStill unclear: ${open.map(t => t.name).join(', ')}. ${more} more.`); await go(again(open)); }
@@ -322,7 +326,7 @@ export async function regress(file, cli) {
   const bad = list.filter(x => FAILS.has(x.verdict)), doubt = list.filter(x => ['unclear', 'not steady', 'small'].includes(x.verdict)), exit = bad.length || (has('strict') && doubt.length) ? 1 : late ? 2 : 0;
   const n = list.length, w = list.filter(x => x.verdict === 'worse').length, z = list.filter(x => x.verdict === 'new, wrong').length;
   const headline = w ? `${w} of ${n} tasks got worse` : z ? `${z} new ${z === 1 ? 'task goes' : 'tasks go'} wrong` : late ? 'The test did not finish' : doubt.length ? `No task got clearly worse. ${doubt.length} ${doubt.length === 1 ? 'is' : 'are'} not right every time` : list.some(x => x.verdict === 'before') ? 'No task got worse' : `All ${n} tasks still go right`;
-  const r = { ...base, headline, exit, stops, tasks: list, notes, spent_usd: agent ? null : Math.round(spent * 1e4) / 1e4, runs: all.length };
+  const r = { ...base, headline, exit, stops, tasks: list, notes, spent_usd: agent || all.every(r => r.cost == null) ? null : Math.round(spent * 1e4) / 1e4, runs: all.length };
   console.log('');
   for (const x of list) {
     console.log(`${WORD[x.verdict].toUpperCase().padEnd(27)} ${x.task}: ${x.now.right} of ${x.now.runs} right${x.accepted ? `, the accepted version ${x.accepted.right} of ${x.accepted.runs}` : ''}`);
@@ -330,7 +334,7 @@ export async function regress(file, cli) {
     if (x.verdict === 'worse') for (const l of causeLines(x)) console.log(' '.repeat(28) + l);
   }
   for (const m of notes) console.log('Note: ' + m);
-  console.log(`\n${headline}.${exit === 0 && changes.length ? ' To make this the accepted version: just-api test --save' : ''}\nReport: ${at('test-report.md')}\n${agent ? `${all.length} runs of your program` : `Claude usage: $${spent.toFixed(2)}`}`);
+  console.log(`\n${headline}.${exit === 0 && changes.length ? ' To make this the accepted version: just-api test --save' : ''}\nReport: ${at('test-report.md')}\n${agent ? `${all.length} runs of your program` : all.some(r => r.cost != null) ? `${usage}: $${spent.toFixed(2)}` : `${all.length} runs. The price of this model is not known here`}`);
   report(r);
 }
 
@@ -349,5 +353,5 @@ export function markdown(r) {
     r.tasks.length ? `| Task | Accepted version | This version | |\n|---|---|---|---|\n${r.tasks.map(x => `| ${cell(x.task)} | ${of(x.accepted)} | ${of(x.now)} | ${FAILS.has(x.verdict) ? `**${WORD[x.verdict]}**` : WORD[x.verdict]} |`).join('\n')}\n\nRuns with the right outcome.` : '',
     ...fail.map(x => [`## ${x.task}`, `> ${x.request.replace(/\n/g, '\n> ')}`, `What it did instead:\n\n${x.instead.map(i => '- ' + i).join('\n')}`, causeLines(x).map(l => `**${l}**`).join('\n\n')].filter(Boolean).join('\n\n')),
     r.notes.length ? `Notes:\n\n${r.notes.map(n => '- ' + n).join('\n')}` : '',
-    `${r.spent_usd == null ? '' : `Claude usage: $${r.spent_usd.toFixed(2)}. `}The agent worked on a copy of the API with invented records. Made with [${r.made_with}](https://just-api.ai/agent-regression-test).`].filter(Boolean).join('\n\n') + '\n';
+    `${r.spent_usd == null ? '' : `${r.usage || 'Claude usage'}: $${r.spent_usd.toFixed(2)}. `}The agent worked on a copy of the API with invented records. Made with [${r.made_with}](https://just-api.ai/agent-regression-test).`].filter(Boolean).join('\n\n') + '\n';
 }

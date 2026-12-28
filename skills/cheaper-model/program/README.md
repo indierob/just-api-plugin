@@ -24,9 +24,45 @@ just-api run
 
 `init` reads an OpenAPI document (JSON or YAML, a file or an address) or a list of tool definitions, as you pass them to the Claude API or as an MCP server returns them. Sonnet drafts `just-api.json` with invented records and up to seven tasks. One of them, where the calls allow it, gives two records the same number. In our test Haiku 5.5 changed the wrong one in 41 of 200 runs. **Read it before you trust it.** Check that each task is something your agent really gets, and that each `expected` outcome is right.
 
+### An agent that answers the phone
+
+`init` also reads an agent as Retell, Vapi or ElevenLabs return it, and takes its prompt and its tools from there:
+
+```
+curl https://api.retellai.com/get-retell-llm/<llm_id> -H "Authorization: Bearer $RETELL_API_KEY" -o agent.json
+curl https://api.vapi.ai/assistant/<id> -H "Authorization: Bearer $VAPI_API_KEY" -o agent.json
+curl https://api.elevenlabs.io/v1/convai/agents/<agent_id> -H "xi-api-key: $ELEVENLABS_API_KEY" -o agent.json
+
+just-api init agent.json
+just-api run
+```
+
+You need one of the three addresses, not all. The prompt goes to `agent-prompt.txt` and the tools to `agent-tools.json`, where you can change them. Every task is a call up to one moment, as text, and the test compares what the agent then does with its tools. Speech, voices, interruptions and call transfers are not tested. `{{current_time}}` and `{{user_number}}` get a fixed value, and tools that only make sense in a real call, such as hanging up, are left out. `init` prints a line about each. Of a Retell conversation flow, an ElevenLabs workflow or tools stored apart from a Vapi assistant it reads nothing and tells you so. We built the reader from the public API documentation of the three platforms and tried it on files made after it, not on the account of a customer. If yours is not read correctly, write to hello@just-api.ai.
+
 `run` stops starting new runs at $5 of Claude usage. Change that with `--max-cost`. Compare other models with `--large opus` or a full model ID. Add an effort level with a colon, as in `--small haiku:high`. Without one, Claude Code uses the model's default, which is `medium` for Haiku 5.5 and Sonnet 5.6. If `CLAUDE_CODE_EFFORT_LEVEL` is set on your machine, it overrides both. On Amazon Bedrock, Google Cloud, Microsoft Foundry and Claude Platform on AWS, `haiku` still means Haiku 4.5 (Claude Code documentation, 25 December 2026). Name the model in full there.
 
 To see what a new model does to an agent that runs on an old one, name both: `just-api run --from claude-haiku-4-5 --to claude-haiku-5-5`. In the lines below, "large" is then the old model and "small" the new one.
+
+### OpenAI models
+
+`run`, `test` and `init` also work with OpenAI models. They need no Claude Code then, only Node and your own key:
+
+```
+export OPENAI_API_KEY=…
+just-api init tools.json --instructions prompt.txt --large openai:gpt-6.2-sol
+just-api test --save --model openai:gpt-4.1
+just-api test --model openai:gpt-6-luna
+```
+
+The second line keeps what your agent does today, ten runs of each task. The third runs the same tasks on another model and says which ones got worse. OpenAI switches `gpt-4o`, `gpt-4o-mini`, `gpt-4.1` and `gpt-4.1-mini` off on 14 January 2027. After that, the saved runs are all you can compare with.
+
+- `openai:<model>` uses the Responses API. `chat:<model>` uses Chat Completions. A level can follow, as in `openai:gpt-6-luna:low`.
+- `OPENAI_BASE_URL` leads to another provider that speaks the same way. The program then knows no prices, shows no cost, and `--max-cost` does not stop these runs.
+- `JUST_API_OPENAI_BODY='{"temperature":0}'` adds fields to every request, for what your own code sends as well. Some models refuse some fields.
+- Tools are sent with `"strict": false` unless your tool list says otherwise. Responses are not stored at OpenAI (`"store": false`).
+- `improve` can test OpenAI models, but Claude writes the new text. `bugs`, `commits`, `review` and `spend` are for Claude only.
+
+We tested this part against a server of our own that answers as OpenAI's documentation says, not yet with OpenAI's models. If something does not work with yours, write to hello@just-api.ai and we repair it.
 
 Every run counts as a new conversation: the program ends each request with a different pattern of blank characters, so no run finds an earlier one in the prompt cache. Your instructions and tools are still cached, as in real use. Reports from before version 1.11.0 show lower costs, because repeats shared that cache.
 
@@ -299,7 +335,7 @@ Rules for a call:
 | `page` | Rows one answer returns, when the document gives no size |
 | `more` | Name of the field that says more rows are left, when the document does not describe the answer |
 | `set` | Fields an action changes, or the status a new record starts with |
-| `set_by` | `{"action": {"pause": {"status": "paused"}}}`, when the fields an action changes depend on a parameter |
+| `set_by` | `{"action": {"pause": {"status": "paused"}}}`, when the fields a call writes depend on a parameter. `init` fills it in where a call names another record: a visit that moves to a slot gets the day of that slot |
 | `once` | The parameter that makes a repeated call count only once. Names such as `idempotency_key` are recognised |
 | `means` | `{"status": {"outstanding": ["unpaid", "overdue"]}}`, for a filter value that stands for several record values |
 | `only_if`, `error` | The states in which it works, and the text of the refusal |
