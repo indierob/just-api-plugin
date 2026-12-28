@@ -1,7 +1,7 @@
 // Reads an n8n workflow (a file, or nodes copied in the editor) and returns it with every OpenAI model that ends replaced, so that it runs with GPT-6 Luna.
 // What n8n sends was measured with n8n 1.123.112, 2.50.20 and 3.8.0: tests/n8n in our repository, results on /n8n-gpt-4o-shutdown .
 import { baseOf, day, openaiIn, openaiStatus, toLuna } from './openai-models.js';
-const NEW = 'gpt-6-luna', value = v => (v && typeof v === 'object' ? v.value : v), json = s => { if (s && typeof s === 'object') return s; try { const j = JSON.parse(s); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch { return null; } };
+const NEW = 'gpt-6-luna', lit = v => (typeof v === 'string' && v.startsWith('=') && !v.includes('{{') ? v.slice(1).trim() : v), value = v => lit(v && typeof v === 'object' ? v.value : v), json = s => { if (s && typeof s === 'object') return s; try { const j = JSON.parse(s); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch { return null; } };
 const plain = m => /^(gpt-[34]|chatgpt)/.test(baseOf(m)); // these models never reasoned
 export const DEFAULTS = 'n8n then takes its own default: `gpt-4o-mini` or `gpt-4.1-mini` up to n8n 2.4, `gpt-5-mini` from 2.5 to 3.5.4, `gpt-6.1-terra` since 3.5.5.';
 
@@ -15,6 +15,8 @@ function toTools(a, kind) {
 }
 
 // older: for n8n before 2.34, which has no Extra Body. Then the nodes move to their newer versions, which use the Responses API.
+// GPT-6 takes a temperature and a Top P of 1 also while it reasons, and nothing else (measured against the real API: comet.com/site/blog/gpt-4o-retirement-what-breaks).
+const tuned = o => [o.temperature, o.topP].some(v => v != null && v !== 1) || [o.frequencyPenalty, o.presencePenalty, o.frequency_penalty, o.presence_penalty].some(v => v != null && v !== 0);
 export function n8nFix(input, now, { older = false } = {}) {
   const src = typeof input === 'string' ? json(input) : input;
   if (!Array.isArray(src?.nodes) || !src.nodes.some(n => typeof n?.type === 'string')) return null;
@@ -49,7 +51,7 @@ export function n8nFix(input, now, { older = false } = {}) {
         if (!(chat && tools && /^gpt-6(\.1)?-(luna|terra)/.test(m) && !(/luna/.test(m) && body?.reasoning_effort === 'none')) && !(old.length && /^gpt-6-luna/.test(m))) continue;
         row.refused = true;
       }
-      if ((chat && tools) || old.length || 'temperature' in o || 'topP' in o || (chat && o.maxTokens > 0)) row.stops = true; // the new name alone is refused
+      if ((chat && tools) || old.length || tuned(o) || (chat && o.maxTokens > 0)) row.stops = true; // the new name alone is refused
       if (old.some(a => !/^(conversational|reAct)Agent$/.test(kind(a)))) { hand('This kind of agent sends a stop word, which GPT-6 Luna refuses. Build the step again with a Tools Agent.'); continue; }
       if (ends || /terra/.test(m)) name('model');
       if (/terra/.test(m ?? '') && !ends) say.push('GPT-6.1 Terra takes tools only through the Responses API, which this older node does not use.');
@@ -79,7 +81,7 @@ export function n8nFix(input, now, { older = false } = {}) {
       if (!late(m)) continue;
       if (row.use !== undefined && resource !== 'text') { hand(row.use ? `OpenAI recommends \`${row.use}\` instead.` : 'OpenAI names no replacement.'); continue; }
       if (v < 2 && tooled.has(n.name)) { row.stops = true; hand('This older node cannot switch the reasoning off, and OpenAI refuses its tools then. Add a new OpenAI node, or an AI Agent, and connect the tools to that.'); continue; }
-      if (Object.keys(p.options ?? {}).some(k => k === 'temperature' || k === 'topP')) row.stops = true;
+      if (tuned(p.options ?? {})) row.stops = true;
       name('modelId'); drop(['frequency_penalty', 'presence_penalty'], 'reasoning models do not allow it.'); drop(['temperature', 'topP'], 'not allowed while GPT-6 reasons, and this node cannot switch the reasoning off.'); done();
     } else if (n.type === 'n8n-nodes-base.openAi') {
       if (p.resource !== 'chat') { if (p.resource !== 'image' || (p.model && late(p.model))) hand('This is n8n’s first OpenAI node, with a kind of request that OpenAI has retired. Replace it with the OpenAI node of the AI section.'); continue; }
@@ -87,7 +89,7 @@ export function n8nFix(input, now, { older = false } = {}) {
       if (typeof m === 'string' && m.startsWith('=')) { hand('The model comes from an expression. Look at the node that sets it.'); continue; }
       if (m ? !late(m) : false) continue;
       if (!m) row.state = 'none';
-      if (['temperature', 'topP', 'maxTokens'].some(k => k in (p.options ?? {}))) row.stops = true;
+      if (tuned(p.options ?? {}) || p.options?.maxTokens > 0) row.stops = true;
       name(field); if (!m) say[0] = `Model: \`${NEW}\`. The file named none, and the default of this node is \`gpt-3.5-turbo\`, which OpenAI switched off on 23 October 2026.`;
       drop(['frequencyPenalty', 'presencePenalty'], 'reasoning models do not allow it.'); drop(['temperature', 'topP'], 'not allowed while GPT-6 reasons.'); drop(['maxTokens'], 'this node still uses the old name of the limit, which GPT-6 refuses.');
       say.push('n8n 3.0 no longer has this node. Replace it with the OpenAI node of the AI section before you upgrade.'); done();
