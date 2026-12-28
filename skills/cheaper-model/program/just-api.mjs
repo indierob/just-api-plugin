@@ -68,6 +68,8 @@ const HELP = `Just API ${VERSION}
                                     your program used the tool call of such an answer
        --credit 0                   answers that many requests and then as if your credit was used up, to see whether
                                     your program tells anybody or goes on as if all was well
+       --window 20000               answers "prompt is too long" to a request over that many tokens, to see whether your
+                                    agent gets over it or the conversation is stuck
   just-api explain "<message>"      what an error 400 of the Claude API means and what to change. With a file it reads a log, or
                                     a whole request: every fault in it, and the request put right. Calls no model, sends
                                     nothing.  --write fixed.json  --json

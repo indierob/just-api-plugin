@@ -2,6 +2,7 @@
 // with made-up text. No request leaves the machine. The rules are from Anthropic's documentation, read on 27 December 2026:
 // https://platform.claude.com/docs/en/models/opus-5-6/migration-guide (and sonnet-5-6, haiku-5-5)
 // https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration and …/reference/blocks
+import { estimate, sizeAfterEdits } from './shorten.js';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, writeFileSync } from 'node:fs';
@@ -74,8 +75,11 @@ function cutShort(b, content, stop) {
 
 // What the API answers when the prepaid credit is used up (--credit). The status is 400, the same as for a malformed request, in nearly all public reports that name one.
 export const NO_CREDIT = 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.';
-// onRequest gets { n, body, refused, remarks, stopped, ran, broke } for each request. broke: it came after the credit was used up. ran: results that came back for calls of an answer that had ended early.
-export function mockServer({ to, call = [], stop, credit = Infinity, onRequest = () => {} } = {}) {
+// What the API answers when the input alone is larger than the context window (--window): https://platform.claude.com/docs/en/build-with-claude/context-windows#context-window-overflow-behavior
+// Four characters count as one token here. The signatures of thinking blocks are left out.
+export const TOO_LONG = (tokens, window) => `prompt is too long: ${tokens} tokens > ${window} maximum`;
+// onRequest gets { n, body, tokens, size, refused, remarks, stopped, ran, broke, long } for each request. long: it did not fit the window. broke: it came after the credit was used up. ran: results that came back for calls of an answer that had ended early.
+export function mockServer({ to, call = [], stop, credit = Infinity, window = Infinity, onRequest = () => {} } = {}) {
   let n = 0; const early = new Map();
   return createServer((req, res) => {
     let raw = ''; res.setHeader('connection', 'close');
@@ -85,17 +89,18 @@ export function mockServer({ to, call = [], stop, credit = Infinity, onRequest =
       const path = req.url.split('?')[0]; let b;
       if (req.method !== 'POST' || !/\/messages(\/count_tokens)?$/.test(path)) return error(404, `just-api mock only answers POST /v1/messages, not ${req.method} ${path}`);
       try { b = JSON.parse(raw); if (!isObject(b)) throw 0; } catch { return error(400, 'The request body is not valid JSON.'); }
-      if (/count_tokens$/.test(path)) return send(200, { input_tokens: Math.ceil(raw.length / 4) });
+      if (/count_tokens$/.test(path)) return send(200, { input_tokens: estimate(b) });
       const body = to ? { ...b, model: to } : b, refused = refusals(body, { version: req.headers['anthropic-version'], beta: `${req.headers['anthropic-beta'] || ''}` });
       const ran = (Array.isArray(body.messages) ? body.messages : []).flatMap(m => list(m?.content)).filter(x => x.type === 'tool_result' && early.has(x.tool_use_id)).map(x => ({ name: early.get(x.tool_use_id), result: list(x.content).map(y => y.text || '').join(' ') }));
-      n++; const broke = n > credit, tell = stopped => onRequest({ n, asked: b.model, body, refused, remarks: remarks(body), stopped, ran, broke });
+      n++; const broke = n > credit, tokens = estimate(b), size = sizeAfterEdits(b, `${req.headers['anthropic-beta'] || ''}`), long = !broke && !refused.length && size > window, tell = stopped => onRequest({ n, asked: b.model, body, tokens, size, refused, remarks: remarks(body), stopped, ran, broke, long });
       if (broke) { tell(false); return error(400, NO_CREDIT); }
       if (refused.length) { tell(false); return error(refused[0].status, refused[0].message); }
+      if (long) { tell(false); return error(400, TOO_LONG(size, window)); }
       const thinks = body.thinking?.type !== 'disabled' && TARGETS['claude-' + nameOf(body.model)], summary = body.thinking?.display === 'summarized' ? 'A made-up summary.' : '';
       let content = [...(thinks ? [{ type: 'thinking', thinking: summary, signature: `mock.${nameOf(body.model)}.${hash(textBefore(body, body.messages.length))}` }] : []), ...answer(body, call)];
       const cut = stop && !(call.length && !called(content)) ? cutShort(body, content, stop) : null; if (cut) { content = cut; for (const x of cut) if (x.type === 'tool_use') early.set(x.id, x.name); }
       tell(!!cut);
-      const stop_reason = cut ? stop : called(content) ? 'tool_use' : 'end_turn', stop_details = cut && stop === 'refusal' ? { type: 'refusal', category: null, explanation: 'A made-up refusal from just-api mock.' } : null, usage = { input_tokens: Math.ceil(raw.length / 4), output_tokens: 50, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+      const stop_reason = cut ? stop : called(content) ? 'tool_use' : 'end_turn', stop_details = cut && stop === 'refusal' ? { type: 'refusal', category: null, explanation: 'A made-up refusal from just-api mock.' } : null, usage = { input_tokens: size, output_tokens: 50, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
       const message = { id: `msg_mock_${n}`, type: 'message', role: 'assistant', model: b.model, content, stop_reason, stop_sequence: null, stop_details, usage };
       if (!b.stream) return send(200, message);
       res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -117,17 +122,20 @@ function advice(body) { try { const r = convertRequest(body, TARGETS['claude-' +
 export function mock({ argv, flag, fail, log = console.log }) {
   const cut = argv.indexOf('--'), command = cut < 0 ? [] : argv.slice(cut + 1), options = cut < 0 ? argv : argv.slice(0, cut);
   const value = name => (options.includes('--' + name) ? flag(name) : undefined), all = name => options.flatMap((a, i) => (a === '--' + name && options[i + 1] ? options[i + 1].split(',') : []));
-  const to = value('to'), stop = value('stop'), credit = options.includes('--credit') ? +(value('credit') ?? NaN) : Infinity, port = +(value('port') ?? (command.length ? 0 : 8787)), file = value('log');
+  const to = value('to'), stop = value('stop'), credit = options.includes('--credit') ? +(value('credit') ?? NaN) : Infinity, window = options.includes('--window') ? +(value('window') ?? NaN) : Infinity, port = +(value('port') ?? (command.length ? 0 : 8787)), file = value('log');
   if (to && !TARGETS[to]) return fail(`--to can be ${Object.keys(TARGETS).join(', ')}.`);
   if (options.includes('--stop') && !STOPS.includes(stop)) return fail(`--stop can be ${STOPS.join(', ')}.`);
   if (credit !== Infinity && !(Number.isInteger(credit) && credit >= 0)) return fail('--credit takes the number of requests that are answered before the credit is used up, such as 0.');
+  if (window !== Infinity && !(Number.isInteger(window) && window > 0)) return fail('--window takes a number of tokens, such as 20000. A request larger than that is refused as "prompt is too long".');
   if (!Number.isInteger(port) || port < 0 || port > 65535) return fail('--port takes a number, such as 8787.');
   if (file) try { writeFileSync(file, ''); } catch { return fail(`Cannot write ${file}.`); }
-  const seen = { all: 0, refused: 0, remarks: 0, stopped: 0, ran: 0, broke: 0 }, told = new Set(), unknown = new Set(), say = command.length ? m => console.error(m) : log;
+  const seen = { all: 0, refused: 0, remarks: 0, stopped: 0, ran: 0, broke: 0, long: 0, after: 0, bound: 0 }, told = new Set(), unknown = new Set(), say = command.length ? m => console.error(m) : log;
   const once = m => { if (told.has(m)) return false; told.add(m); return true; };
   const onRequest = r => {
     seen.all++; if (file) appendFileSync(file, JSON.stringify(r.body) + '\n');
     if (r.broke) { seen.broke++; if (!command.length || seen.broke === 1) say(`${r.n}  400 ${NO_CREDIT}`); return; }
+    if (r.long) { seen.long++; if (!command.length || seen.long === 1) say(`${r.n}  400 ${TOO_LONG(r.size, window)}`); return; }
+    if (seen.long) { if (!r.refused.length) seen.after++; else if (r.refused.some(x => /different conversation|tool_use_id|tool_use/.test(x.message))) seen.bound++; }
     if (r.refused.length) seen.refused++; else if (r.remarks.length) seen.remarks++;
     const model = nameOf(r.body.model) ? 'claude-' + nameOf(r.body.model) : `${r.body.model}`; if (!TARGETS[model] && !r.refused.length) unknown.add(model);
     if (!command.length || r.refused.length) say(`${r.n}  ${model}  ${r.refused.length ? `${r.refused[0].status} ${r.refused.map(x => x.message).join(' · ')}` : 'accepted'}`);
@@ -152,19 +160,20 @@ export function mock({ argv, flag, fail, log = console.log }) {
     say(`\n${seen.all} request${s(seen.all)}: ${seen.refused} refused${seen.remarks ? `, ${seen.remarks} accepted with a remark` : ''}.${file && seen.all ? ` Saved in ${file}. For the prompt cache: just-api compare ${file}` : ''}`);
     if (stop && seen.all) say(seen.stopped ? `${seen.stopped} answer${s(seen.stopped)} ended with ${stop}. ${seen.ran ? 'Your program used a tool call from such an answer: https://just-api.ai/claude-stop-reason-agent-libraries' : all('call').length ? `No result came back for a call in ${seen.stopped > 1 ? 'them' : 'it'}. Look in your own log whether ${all('call').join(' or ')} ran all the same: a program can run it and stop there.` : `Look at what your program made of ${seen.stopped > 1 ? 'them' : 'it'}.`}` : stop === 'schema_enforcement_failed' ? 'No answer ended with schema_enforcement_failed. Only Opus 5.6 and Sonnet 5.6 give it, and only for a request with structured outputs or a strict tool.' : `No answer ended with ${stop}.`);
     if (credit !== Infinity && seen.all) say(!seen.broke ? `The credit was not used up: your program sent only ${seen.all} request${s(seen.all)}. Give --credit a smaller number.` : `${seen.broke} request${s(seen.broke)} came after the credit was used up.${code === undefined ? '' : code ? ` Your program ended with exit code ${code}, so a scheduler or a workflow sees that something is wrong.` : ' Your program ended with exit code 0, as if all was well. If it did not tell anybody, nobody will notice: https://just-api.ai/claude-credit-balance-too-low'}`);
+    if (window !== Infinity && seen.all) say(!seen.long ? `No request was larger than ${window.toLocaleString('en')} tokens. Give --window a smaller number, or ask your program more questions.` : `${seen.long} request${s(seen.long)} did not fit into ${window.toLocaleString('en')} tokens. ${seen.bound ? 'After that your program cut the conversation, and Claude refuses the cut one as well' : seen.after ? `${seen.after} later request${s(seen.after)} fitted again, so your program goes on. Look in your own log whether Claude still knew what it needs` : 'No later request fitted: the conversation is stuck, and every further question fails'}: https://just-api.ai/claude-prompt-is-too-long`);
     if (!seen.all) say('Nothing arrived. If your code sets its own address for Claude, set it to this one there.');
     if (unknown.size) say(`Not checked, because we only know the rules of Opus 5.6, Sonnet 5.6 and Haiku 5.5: ${[...unknown].join(', ')}. Add --to claude-opus-5-6 to test every request as if it went to Opus 5.6.`);
     say('This is a stand-in with the rules from Anthropic’s documentation, not the real API: https://just-api.ai/claude-5-6-agent-libraries');
   };
-  const server = mockServer({ to, stop, credit, call: all('call'), onRequest });
+  const server = mockServer({ to, stop, credit, window, call: all('call'), onRequest });
   server.on('error', e => fail(e.code === 'EADDRINUSE' ? `Port ${port} is in use. Choose another one with --port.` : e.message));
   server.listen(port, '127.0.0.1', () => {
     const url = `http://127.0.0.1:${server.address().port}`;
-    if (!command.length) { log(`A stand-in for the Claude API listens on ${url}. Point your code at it:\n\n  ANTHROPIC_BASE_URL=${url} ANTHROPIC_API_KEY=mock\n\nCtrl+C ends it.\n`); process.on('SIGINT', () => { end(); process.exit(seen.refused || seen.ran ? 1 : 0); }); return; }
+    if (!command.length) { log(`A stand-in for the Claude API listens on ${url}. Point your code at it:\n\n  ANTHROPIC_BASE_URL=${url} ANTHROPIC_API_KEY=mock\n\nCtrl+C ends it.\n`); process.on('SIGINT', () => { end(); process.exit(seen.refused || seen.ran || (seen.long && !seen.after) ? 1 : 0); }); return; }
     // A made-up key, so that nothing is spent if the program calls the real API after all.
     const env = { ...process.env, ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: 'mock' }; delete env.ANTHROPIC_AUTH_TOKEN;
     const child = spawn(command[0], command.slice(1), { stdio: 'inherit', env });
     child.on('error', e => fail(`Cannot start ${command[0]}: ${e.message}`));
-    child.on('exit', code => { end(code ?? 1); server.close(); process.exit(code || (seen.refused || seen.ran ? 1 : 0)); });
+    child.on('exit', code => { end(code ?? 1); server.close(); process.exit(code || (seen.refused || seen.ran || (seen.long && !seen.after) ? 1 : 0)); });
   });
 }
