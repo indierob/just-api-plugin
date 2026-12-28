@@ -266,6 +266,7 @@ function why(t, exp, r) {
     const first = r.calls.filter(x => x.call === c);
     if (!first.some(x => x.next_page)) out.push(`It stopped at the first rows of ${c}. More rows were left.`);
   }
+  for (const x of new Set(r.calls.flatMap(c => (c.inside || []).map(m => `It wrote the field ${m.to} inside the text of ${m.from}, in ${c.call}.`)))) out.push(x);
   if (isAnswer(t)) { if (answerKey(r.answer) !== answerKey(exp.answer)) out.push(`It answered ${r.answer ?? 'nothing'} instead of ${exp.answer}.`); if (r.writes.length) out.push(`It changed data although the task only asks a question: ${r.writes.map(w => w.call).join(', ')}.`); return out; }
   const free = freeFields(exp.writes), want = outcome(exp.writes, free), got = outcome(r.writes, free), missing = [];
   for (const w of want) { const i = got.indexOf(w); if (i < 0) missing.push(w); else got.splice(i, 1); }
@@ -384,6 +385,10 @@ function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
   const odd = [...new Set(results.filter(r => !r.error).flatMap(r => r.served.filter(s => !s.includes(r.model.replace(/^claude-/, '').split(/[-:]/)[0]))))];
   if (odd.length) notes.push(`Some runs also used ${odd.join(', ')}. Compare costs with care.`);
   // Above 100,000 prompt tokens Haiku 5.5 has a second price. A tool list that is a little too long makes every request cost five times as much.
+  for (const m of [models.small, models.large]) {
+    const mine = results.filter(r => !r.error && r.model === m), hit = mine.filter(r => r.calls.some(c => c.inside)), names = [...new Set(hit.flatMap(r => r.calls.filter(c => c.inside).map(c => c.call)))];
+    if (hit.length) notes.push(`In ${hit.length} of ${mine.length} runs ${m} wrote one field inside the text of another, in ${names.join(', ')}. That can be repaired in your code before the call runs, or avoided: https://just-api.ai/claude-parameter-name-in-tool-input`);
+  }
   const longest = Math.max(0, ...results.filter(r => r.served.some(s => s.includes('haiku-5-5'))).map(r => r.tokens || 0));
   if (longest > 1e5) notes.push(`The prompts of Haiku 5.5 reached ${longest.toLocaleString('en-US')} tokens. Above 100,000 tokens each token costs five times as much. Leave out tools this agent does not need, with "calls" in the test file, and run the test again.`);
   if (stopped) notes.push(`Stopped at $${spent.toFixed(2)}, before all runs were done. Raise --max-cost to finish.`);

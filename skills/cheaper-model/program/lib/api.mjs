@@ -1,6 +1,7 @@
 // A working copy of an API, held in memory. Built from an OpenAPI document or from tool definitions,
 // the records in the test file, and a few declared rules. Nothing here ever calls the real API.
 import { resolve } from './check.js';
+import { unpackCall } from './unpack.js';
 
 const clone = x => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 const snake = s => String(s).replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^A-Za-z0-9]+/g, '_').toLowerCase();
@@ -110,6 +111,8 @@ function wordsOf(name, prefix) {
 }
 
 // "Continue with next_cursor": the field of the answer that a tool names in its own words, when it has no output schema.
+// A field that the model wrote inside the text of another one: https://just-api.ai/claude-parameter-name-in-tool-input
+const inside = (op, input) => { const { moved } = unpackCall(input ?? {}, op.body || op.tool?.inputSchema); return moved.length ? { inside: moved.map(({ from, to }) => ({ from, to })) } : null; };
 const nextIn = t => (t.outputSchema ? null : JSON.stringify([t.description, t.inputSchema || t.input_schema || t.parameters]).match(/\b(next_?cursor|next_?page_?token|next_?page|next_?offset|has_?more|has_?next(_?page)?)\b/i)?.[1]);
 
 function fromTools(tools) {
@@ -294,7 +297,7 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
       writes.push({ call: op.id, with: clone(op.tool ? args : { ...Object.fromEntries((op.names || []).map(n => [n, args[n]])), ...(body || {}) }) });
       if (faults[op.id] === 'timeout_once' && !failed[op.id]) { failed[op.id] = true; res = { status: 504, body: { error: 'gateway timeout' } }; }
     }
-    calls.push({ call: op.id, input: clone(op.tool ? args : { ...args, ...(body ? { body } : {}) }), status: res.status, out: JSON.stringify(res.body ?? null).slice(0, 500), ...(res.cut && { cut: true }), ...(res.asked && { next_page: true }) });
+    calls.push({ call: op.id, input: clone(op.tool ? args : { ...args, ...(body ? { body } : {}) }), status: res.status, out: JSON.stringify(res.body ?? null).slice(0, 500), ...(res.cut && { cut: true }), ...(res.asked && { next_page: true }), ...inside(op, input) });
     return { status: res.status, body: res.body };
   }
 

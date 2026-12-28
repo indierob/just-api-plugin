@@ -209,6 +209,8 @@ Rules for a call:
 - **Keep it:** the small model made other mistakes.
 - **Unclear:** the runs disagree with each other or with your test file.
 
+Haiku 5.5 sometimes writes one field of a call inside the text of another. The report says in how many runs, and in which call. [Why it happens and a repair](https://just-api.ai/claude-parameter-name-in-tool-input).
+
 Haiku 5.5 has two prices. In a request with more than 100,000 prompt tokens every token costs five times as much. The report says so when your prompts get there. Leaving out the tools this agent does not need, with `calls`, is often enough.
 
 Claude Code shows the model the email address of the signed-in account. The program tells the model to ignore it. If you find it in a report, remove it before you share the report.
