@@ -77,6 +77,7 @@ const HELP = `Just API ${VERSION}
                                     and the schema put right. Also reads a whole request. Calls no model, sends nothing
        --model claude-haiku-5-5  --write fixed.json  --json
        --required                   also make every field required, so that no value is lost with models up to 5.5
+       --split                      “The compiled grammar is too large”: the schema in parts that fit
   just-api history conversation.json  why the Claude API refuses a conversation ("tool_use ids were found without tool_result
                                     blocks", "unexpected tool_use_id"), and the messages put right. Also reads a log of
                                     requests. Calls no model, sends nothing.  --write fixed.json  --json

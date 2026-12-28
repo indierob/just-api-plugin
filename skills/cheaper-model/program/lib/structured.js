@@ -1,6 +1,7 @@
 // JSON outputs (output_config.format) and strict tools: what the Claude API refuses in a schema, and the same schema put right.
 // Rules: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules (and …/earlier-models), read on 27 December 2026.
 // Messages: as people report them from the API. Where no report was found, the words are ours.
+import { roomOf, waysOut } from './grammar.js';
 import { cleanSchema, KNOWN, nameOf, SOFT } from './move.js';
 
 const isObj = x => x !== null && typeof x === 'object' && !Array.isArray(x), own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), prim = v => v === null || typeof v !== 'object';
@@ -333,14 +334,14 @@ function fitsShape(v, s, root, n = 0) {
 export function readOutput(x) {
   if (Array.isArray(x)) x = { tools: x };
   if (!isObj(x)) throw new Error('No JSON schema was found.');
-  const found = [], add = (name, schema, put) => { if (isObj(schema)) found.push({ name, schema, put }); };
+  const found = [], add = (name, schema, put, tool) => { if (isObj(schema)) found.push({ name, schema, put, tool }); };
   const format = (f, name, put) => { if (isObj(f?.json_schema)) add(name, f.json_schema.schema, put); else if (isObj(f?.schema)) add(name, f.schema, put); };
   const claude = schema => ({ type: 'json_schema', schema });
   if (isObj(x.input_schema) || isObj(x.inputSchema) || (x.type === 'function' && (x.function || x.parameters))) x = { tools: [x], one: true };
   if (x.output_config?.format || x.output_format || x.response_format || x.text?.format || Array.isArray(x.tools)) {
     const body = structuredClone(x), one = body.one; delete body.one;
     for (const [f, k] of [[x.output_config?.format, 'output_config'], [x.output_format, 'output_format'], [x.response_format, 'response_format'], [x.text?.format, 'text']]) if (f) format(f, 'output_config.format.schema', s => { delete body.output_format; delete body.response_format; if (k === 'text') delete body.text; body.output_config = { ...body.output_config, format: claude(s) }; });
-    (x.tools || []).forEach((t, i) => { const f = t?.function || t, k = ['input_schema', 'inputSchema', 'parameters'].find(n => isObj(f?.[n])); if (k && (t.strict || f.strict || one || !found.length && x.tools.length === 1)) add(`tools.${i}.custom`, f[k], s => { const { function: g, type, parameters, inputSchema, input_schema, strict, ...rest } = { ...t, ...f }; body.tools[i] = { ...rest, strict: true, input_schema: s }; }); });
+    (x.tools || []).forEach((t, i) => { const f = t?.function || t, k = ['input_schema', 'inputSchema', 'parameters'].find(n => isObj(f?.[n])); if (k && (t.strict || f.strict || one || !found.length && x.tools.length === 1)) add(`tools.${i}.custom`, f[k], s => { const { function: g, type, parameters, inputSchema, input_schema, strict, ...rest } = { ...t, ...f }; body.tools[i] = { ...rest, strict: true, input_schema: s }; }, f.name || `tools.${i}`); });
     if (found.length) return { found, result: () => (one ? body.tools[0] : body) };
     if (Array.isArray(x.tools)) throw new Error('None of these tools has "strict": true. The API checks only strict tools against these rules. For the others, use the tool checker.');
   }
@@ -358,14 +359,16 @@ export function structured(input, { model = 'claude-opus-5-6', decide = false } 
     const touched = now.refused.length > 0 || r.changes.length > 0; schemas.set(f, touched ? r.schema : f.schema); f.put(schemas.get(f));
     parts.push({ name: f.name, refused: now.refused, notes: then.notes, changes: r.changes, check: r.check, prompt: r.prompt, unpack: r.unpack, by_hand: r.by_hand, left: then.refused });
   }
+  // How much room the grammar takes: https://just-api.ai/claude-compiled-grammar-too-large
+  const inOne = pick => found.map((f, i) => ({ name: f.tool || 'output schema', tool: Boolean(f.tool), schema: pick(f, i) })), room = roomOf(inOne(f => f.schema), model), after_parts = inOne(f => schemas.get(f));
   const later = outputFaults({ type: 'string' }, { model }).later, fixed = structuredClone(result());
   // The same schema with every field required, for models that write the fields in the order of the schema
   let decided = null;
   if ((!later || decide) && after.optional) {
     const d = found.map(f => ({ f, ...decideFields(schemas.get(f)) })); d.forEach(x => x.f.put(x.schema));
-    decided = { schema: result(), fields: d.flatMap(x => x.fields.map(y => ({ part: x.f.name, ...y }))), over: overLimit({ tools: after.tools, unions: d.reduce((a, x) => a + x.unions, 0) }) };
+    decided = { schema: result(), fields: d.flatMap(x => x.fields.map(y => ({ part: x.f.name, ...y }))), over: overLimit({ tools: after.tools, unions: d.reduce((a, x) => a + x.unions, 0) }), room: roomOf(inOne((f, i) => d[i].schema), model) };
   }
-  return { model, parts, limits: later ? [] : overLimit(sum), limits_after: later ? [] : overLimit(after), counts: after, fixed, decided };
+  return { model, parts, limits: later ? [] : overLimit(sum), limits_after: later ? [] : overLimit(after), counts: after, room, ways: waysOut(after_parts, model), earlier: later ? roomOf(after_parts, 'claude-haiku-5-5') : null, fixed, decided };
 }
 
 // Claude 5.5 and earlier write the fields of an output schema and of a strict tool in the order of the schema and cannot go back. An optional field that is passed over is lost,

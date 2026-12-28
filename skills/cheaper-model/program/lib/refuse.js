@@ -2,6 +2,7 @@
 // Anthropic's documentation, read on 27 December 2026: https://platform.claude.com/docs/en/models/opus-5-6/migration-guide (and sonnet-5-6, haiku-5-5),
 // https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration and …/reference/blocks
 import { faults } from './fix.js';
+import { roomOf } from './grammar.js';
 import { historyFaults } from './history.js';
 import { ENDS, nameOf, samplingFaults, TARGETS } from './move.js';
 import { outputFaults, overLimit } from './structured.js';
@@ -29,9 +30,11 @@ function badTools(tools) {
 
 // Schemas of strict tools and JSON outputs, see https://just-api.ai/claude-structured-output-errors
 export const NARROW = /output_config\.format\.|output_format\.schema|\(at .*\)$|^Too many strict|^Schemas contains/;
+export const ROOM = /^The compiled grammar is too large|^Schema is too complex/;
 export function schemas(b) {
-  const out = [], notes = [], sum = { tools: 0, optional: 0, unions: 0 }; let later = true;
+  const out = [], notes = [], all = [], sum = { tools: 0, optional: 0, unions: 0 }; let later = true;
   const look = (at, schema) => {
+    all.push({ name: at, tool: at.startsWith('tools'), schema });
     const r = outputFaults(schema, { model: b.model }), place = x => (x.at === 'the schema' ? '' : ` (at ${x.at})`); later = r.later; sum.optional += r.optional; sum.unions += r.unions;
     r.refused.slice(0, 4).forEach(x => out.push(`${at}: ${x.message}${place(x)}`)); if (r.refused.length > 4) out.push(`${at}: and ${r.refused.length - 4} more (at other places)`);
     for (const x of r.notes) if (/refers to itself|only return \{\}/.test(x.text)) notes.push(`${at}${x.at === 'the schema' ? '' : `.${x.at}`}: ${x.text} https://just-api.ai/claude-structured-output-errors`);
@@ -41,7 +44,8 @@ export function schemas(b) {
     for (const k of Object.keys(f)) if (!['type', 'schema'].includes(k)) out.push(`${name}.${k}: Extra inputs are not permitted`);
     if (f.schema !== undefined) look(`${name}.schema`, f.schema);
   }
-  return { refused: [...out, ...(later ? [] : overLimit(sum))], notes };
+  const said = [...out, ...(later ? [] : overLimit(sum))];
+  return { refused: said.length || !b.model ? said : roomOf(all, b.model).refused, notes };
 }
 
 // What the model in the request answers with a 400 or a 404. Each entry: { status, message }, in the words of the API where the documentation gives them.

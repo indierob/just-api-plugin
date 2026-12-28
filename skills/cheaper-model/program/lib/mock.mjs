@@ -9,7 +9,7 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { convertRequest, nameOf, TARGETS } from './move.js';
 import { textBefore } from './prefix.js';
-import { called, isObject, isThinking, list, NARROW, own, refusals as known, schemas, UNFIT } from './refuse.js';
+import { called, isObject, isThinking, list, NARROW, own, refusals as known, ROOM, schemas, UNFIT } from './refuse.js';
 
 const text = t => t.replace(/\[([^\]]+)\]\((https:[^)]+)\)/g, '$1 ($2)').replace(/`/g, ''), s = n => (n === 1 ? '' : 's');
 const hash = x => createHash('sha256').update(x).digest('hex').slice(0, 32);
@@ -144,11 +144,13 @@ export function mock({ argv, flag, fail, log = console.log }) {
       const bound = 'The system prompt, a tool or an earlier message is not what it was before. To see which: run this again with --log requests.jsonl, then just-api compare requests.jsonl. If a library cuts old messages: https://just-api.ai/claude-agent-long-conversations';
       const unfitTools = 'A tool in this request has a form that the Claude API refuses. Which one, why and how to repair it: https://just-api.ai/claude-tool-schema-errors. What your agent library does with such a tool: https://just-api.ai/mcp-tools-agent-libraries';
       const narrow = 'Structured outputs take only a part of JSON Schema. The rule behind each message, and your schema put right: https://just-api.ai/claude-structured-output-errors, or here: just-api schema schema.json';
+      const full = 'The API builds a grammar from the output schema and all strict tools of a request, and this one takes too much room. What takes it, and four ways out: https://just-api.ai/claude-compiled-grammar-too-large, or here: just-api schema request.json --model <your model>';
       const broken = 'The conversation itself is broken, so every later request fails too. What each message means, and the conversation put right: https://just-api.ai/claude-tool-use-without-tool-result, or here: just-api history conversation.json';
       const random = 'Which models take which of these settings, what to change in your library, and how to get steady answers without them: https://just-api.ai/claude-temperature-deprecated';
       if (r.refused.some(x => /^messages[.:]/.test(x.message) && /tool_use|tool_result|content/.test(x.message) && !/different conversation/.test(x.message)) && once(broken)) say(`     ${broken}`);
       if (r.refused.some(x => /^`?(temperature|top_[pk])\b/.test(x.message)) && once(random)) say(`     ${random}`);
       if (r.refused.some(x => NARROW.test(x.message)) && once(narrow)) say(`     ${narrow}`);
+      if (r.refused.some(x => ROOM.test(x.message)) && once(full)) say(`     ${full}`);
       if (r.refused.some(x => UNFIT.test(x.message)) && once(unfitTools)) say(`     ${unfitTools}`);
       if (r.refused.some(x => /different conversation/.test(x.message)) && once(bound)) say(`     ${bound}`);
     }
