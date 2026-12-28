@@ -101,8 +101,9 @@ export function outputFaults(schema, { model = 'claude-opus-5-6' } = {}) {
       if (own(s, 'minLength') || own(s, 'maxLength')) note(at, 'The API takes minLength and maxLength and does not enforce them.');
     }
     if (isObj(s.properties)) {
-      const need = new Set(Array.isArray(s.required) ? s.required : []), names = Object.keys(s.properties), last = names.findLastIndex(n => need.has(n));
-      names.forEach((n, i) => { const x = s.properties[n]; if (!need.has(n)) { count.optional++; if (!later && i < last) note(join(at, `properties.${n}`), 'Optional, and listed before a required property: this model can skip it.'); } if (isObj(x) && (Array.isArray(x.type) || x.anyOf || x.oneOf)) count.unions++; });
+      const need = new Set(Array.isArray(s.required) ? s.required : []), names = Object.keys(s.properties), open = names.filter((n, i) => !need.has(n) && i < names.length - 1);
+      for (const n of names) { const x = s.properties[n]; if (!need.has(n)) count.optional++; if (isObj(x) && (Array.isArray(x.type) || x.anyOf || x.oneOf)) count.unions++; }
+      if (!later && open.length) note(at, `Not required: ${open.slice(0, 8).join(', ')}${open.length > 8 ? ` and ${open.length - 8} more` : ''}. This model writes the fields in the order of the schema. It can skip one of these and cannot go back, so a value can be lost.`);
     }
     for (const [k, x, kind] of children(s)) if (!(kind === 'additionalProperties' || ['not', 'if', 'then', 'else', 'contains', 'propertyNames', 'patternProperties', 'dependentSchemas', 'prefixItems'].includes(kind))) walk(x, join(at, k), inDefs || kind === '$defs' || kind === 'definitions');
   };
@@ -349,14 +350,50 @@ export function readOutput(x) {
 }
 
 // All of it: what is refused now, the corrected version in the shape that was pasted, and what to look after in your own code.
-export function structured(input, { model = 'claude-opus-5-6' } = {}) {
-  const { found, result } = readOutput(input), parts = [], sum = { tools: 0, optional: 0, unions: 0 }, after = { tools: 0, optional: 0, unions: 0 };
+export function structured(input, { model = 'claude-opus-5-6', decide = false } = {}) {
+  const { found, result } = readOutput(input), parts = [], schemas = new Map(), sum = { tools: 0, optional: 0, unions: 0 }, after = { tools: 0, optional: 0, unions: 0 };
   for (const f of found) {
     const now = outputFaults(f.schema, { model }), r = fixOutput(f.schema), then = outputFaults(r.schema, { model }), tool = f.name.startsWith('tools') ? 1 : 0;
     for (const [s, x] of [[sum, now], [after, then]]) { s.tools += tool; s.optional += x.optional; s.unions += x.unions; }
-    const touched = now.refused.length > 0 || r.changes.length > 0; f.put(touched ? r.schema : f.schema);
+    const touched = now.refused.length > 0 || r.changes.length > 0; schemas.set(f, touched ? r.schema : f.schema); f.put(schemas.get(f));
     parts.push({ name: f.name, refused: now.refused, notes: then.notes, changes: r.changes, check: r.check, prompt: r.prompt, unpack: r.unpack, by_hand: r.by_hand, left: then.refused });
   }
-  const later = outputFaults({ type: 'string' }, { model }).later;
-  return { model, parts, limits: later ? [] : overLimit(sum), limits_after: later ? [] : overLimit(after), counts: after, fixed: result() };
+  const later = outputFaults({ type: 'string' }, { model }).later, fixed = structuredClone(result());
+  // The same schema with every field required, for models that write the fields in the order of the schema
+  let decided = null;
+  if ((!later || decide) && after.optional) {
+    const d = found.map(f => ({ f, ...decideFields(schemas.get(f)) })); d.forEach(x => x.f.put(x.schema));
+    decided = { schema: result(), fields: d.flatMap(x => x.fields.map(y => ({ part: x.f.name, ...y }))), over: overLimit({ tools: after.tools, unions: d.reduce((a, x) => a + x.unions, 0) }) };
+  }
+  return { model, parts, limits: later ? [] : overLimit(sum), limits_after: later ? [] : overLimit(after), counts: after, fixed, decided };
+}
+
+// Claude 5.5 and earlier write the fields of an output schema and of a strict tool in the order of the schema and cannot go back. An optional field that is passed over is lost,
+// also when the request gives a value for it: https://just-api.ai/claude-structured-output-missing-fields. So: every field required, and a value that means "not given".
+const mayBeNull = s => isObj(s) && (types(s).includes('null') || s.const === null || (Array.isArray(s.enum) && s.enum.includes(null) && !s.type) || [...(s.anyOf || []), ...(s.oneOf || [])].some(mayBeNull));
+export function decideFields(input) {
+  const schema = structuredClone(input), open = []; let unions = 0;
+  const walk = (s, at) => {
+    if (!isObj(s)) return;
+    if (isObj(s.properties)) {
+      const need = new Set(Array.isArray(s.required) ? s.required : []), names = Object.keys(s.properties);
+      for (const n of names) { const x = s.properties[n]; if (Array.isArray(x?.type) || x?.anyOf || x?.oneOf) unions++; if (!need.has(n) && isObj(x)) open.push({ s, name: n, at: join(at, `properties.${n}`) }); }
+      if (names.length) s.required = names;
+    }
+    for (const [k, x] of children(s)) walk(x, join(at, k));
+  };
+  walk(schema, '');
+  const left = open.filter(o => !mayBeNull(o.s.properties[o.name])), all = unions + left.filter(o => !Array.isArray(o.s.properties[o.name].type) && !o.s.properties[o.name].anyOf).length <= LIMITS.unions, fields = [];
+  for (const { s, name, at } of open) {
+    const { default: d, description, title, ...x } = s.properties[name], keep = o => ({ ...(title && { title }), ...o }), has = d !== undefined && d !== null, t = types(x), done = (means, o) => { fields.push({ at, means, ...(has && { default: d }) }); s.properties[name] = tell({ ...keep(o), ...(description && { description }) }, means === 'null' && has ? `null if not given, the default is then ${short(d)}.` : `${means} if not given.`); };
+    if (mayBeNull(s.properties[name])) done('null', x);
+    else if (!all && has) done(short(d), x);
+    else if (!all && x.type === 'string' && !x.enum && !x.format && !x.pattern && !own(x, 'const')) done('""', x);
+    else if (!all && x.type === 'array') done('[]', x);
+    else {
+      if (!Array.isArray(x.type) && !x.anyOf) unions++;
+      done('null', Array.isArray(x.anyOf) && !Object.keys(x).some(k => k !== 'anyOf') ? { anyOf: [...x.anyOf, { type: 'null' }] } : t.length && Object.keys(x).every(k => k === 'type') && !t.includes('object') ? { type: [...t, 'null'] } : { anyOf: [x, { type: 'null' }] });
+    }
+  }
+  return { schema, fields, unions, over: overLimit({ unions }) };
 }

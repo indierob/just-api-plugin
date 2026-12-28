@@ -73,6 +73,7 @@ const HELP = `Just API ${VERSION}
   just-api schema schema.json       what the Claude API refuses in a JSON schema for structured outputs or a strict tool,
                                     and the schema put right. Also reads a whole request. Calls no model, sends nothing
        --model claude-haiku-5-5  --write fixed.json  --json
+       --required                   also make every field required, so that no value is lost with models up to 5.5
   just-api history conversation.json  why the Claude API refuses a conversation ("tool_use ids were found without tool_result
                                     blocks", "unexpected tool_use_id"), and the messages put right. Also reads a log of
                                     requests. Calls no model, sends nothing.  --write fixed.json  --json
