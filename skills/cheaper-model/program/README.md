@@ -234,6 +234,8 @@ just-api models
 
 It lists every Claude and OpenAI model in the files of the current folder, or of the folder you name, and says until when it answers. For Claude it knows the dates of the Claude API, Amazon Bedrock, Google Cloud and Microsoft Foundry, and it also lists names that never existed. For OpenAI it knows OpenAI’s own dates. Azure and gateways can have others. It changes nothing, calls no model and sends nothing. Free without a limit.
 
+It also finds calls that name no model, because then the library picks one: `ChatOpenAI()` of LangChain and `OpenAI()` of LlamaIndex still ask for gpt-3.5-turbo, which has been off since 23 October 2026, and `openai.LLM()` of LiveKit Agents and `OpenAILLMService()` of Pipecat ask for gpt-4.1, which stops on 14 January 2027. Read from the requests of the releases of 28 December 2026.
+
 `--days 60` ends with exit code 1 if a model is switched off or will be within 60 days, so an automatic check can stop there. A line with the comment `just-api: ok` is left out. `--json` prints the list as data. `--docs` reads your Markdown files (`.md`, `.mdx`, `.rst`) too: an example in a manual that names a switched-off model fails for everybody who copies it.
 
 The dates were read on 28 December 2026. A Claude model that is newer than the list is shown as “Not in our list”. An OpenAI name that the list does not know is left out.

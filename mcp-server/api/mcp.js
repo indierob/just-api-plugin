@@ -79,7 +79,7 @@ export const tools = [
   },
   {
     name: 'check_openai_models', title: 'Which OpenAI models still answer', annotations: { ...ANN, openWorldHint: false },
-    description: 'Says for each OpenAI model in a text whether OpenAI has switched it off or will, on which day, and what it recommends instead. GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini stop on 14 January 2027, GPT-5, GPT-5 mini, GPT-5 nano and o3 stopped on 11 December 2026. Pass a name, code, an n8n workflow, or the JSON body of a request. A request or an n8n workflow also comes back repaired for GPT-6 Luna, so that the API takes it. Use it for the error “Function tools with reasoning_effort are not supported for gpt-6-luna in /v1/chat/completions”, for “Unsupported parameter: max_tokens”, and before you write an OpenAI model name into code. Azure can have other dates. No request is sent to OpenAI. Remove API keys first.',
+    description: 'Says for each OpenAI model in a text whether OpenAI has switched it off or will, on which day, and what it recommends instead. GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini stop on 14 January 2027, GPT-5, GPT-5 mini, GPT-5 nano and o3 stopped on 11 December 2026. Pass a name, code, an n8n workflow, or the JSON body of a request. It also finds calls of LangChain, LlamaIndex, LiveKit Agents and Pipecat that name no model, and says which one the library picks. A request or an n8n workflow also comes back repaired for GPT-6 Luna, so that the API takes it. Use it for the error “Function tools with reasoning_effort are not supported for gpt-6-luna in /v1/chat/completions”, for “Unsupported parameter: max_tokens”, and before you write an OpenAI model name into code. Azure can have other dates. No request is sent to OpenAI. Remove API keys first.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['text'], properties: {
       text: { type: 'string', description: 'A model name such as gpt-4.1-mini, code or settings that hold such names, a workflow exported from n8n, or the JSON body of a request' } } },
   },
@@ -253,12 +253,13 @@ export async function call(name, args = {}) {
     const page = 'https://just-api.ai/gpt-4o-gpt-4-1-shutdown', r = openaiCheck(args.text), plain = t => t.replace(/`/g, ''), flow = n8nFix(args.text);
     if (flow?.found.length) return { read_on: OPENAI_READ, source: OPENAI_SOURCE, nodes: flow.found.map(n => ({ name: n.name, model: n.was, state: n8nWhen(n), repaired: !!n.fixed, new_name_alone_fails: !!n.stops, changes: n.say.map(plain) })), repaired_workflow: flow.fixed.length ? flow.doc : undefined,
       next: 'Import the repaired copy into a new workflow and run it before you replace the old one. Extra Body needs n8n 2.34 or newer. Then compare the answers with those of the old model while it still answers.', page: 'https://just-api.ai/n8n-gpt-4o-shutdown' };
-    if (!r.models.length) throw new Error('We found no OpenAI model in this text. Pass a name such as gpt-4.1-mini.');
+    if (!r.models.length && !r.unnamed.length) throw new Error('We found no OpenAI model in this text. Pass a name such as gpt-4.1-mini.');
     return { read_on: OPENAI_READ, source: OPENAI_SOURCE, model_count: r.models.length, models: r.models.slice(0, 100).map(m => ({ name: m.id, state: { off: 'switched off', soon: 'will be switched off', on: 'served' }[m.state], last_day: m.date, use: m.use || undefined, lines: m.lines.slice(0, 50) })),
+      no_model_named: r.unnamed.length ? r.unnamed.map(u => ({ library: u.by, call: u.call, asks_for: u.model, state: u.state === 'off' ? 'switched off' : 'will be switched off', last_day: u.date, lines: u.lines.slice(0, 50), detail: `${u.maybe ? 'If no model is set in another file, the' : 'The'} library picks this model. Name one in the call, for example gpt-6-luna.` })) : undefined,
       request: r.request && { body: r.request.body, changes: r.request.changes.map(plain), notes: r.request.notes.length ? r.request.notes.map(plain) : undefined },
       n8n_nodes: r.nodes?.slice(0, 100).map(n => ({ name: n.name, model: n.model, detail: n.chat ? 'Uses Chat Completions. With tools and gpt-6-luna, add the option Extra Body with {"reasoning_effort": "none"}, or put in a new OpenAI Chat Model node.' : undefined })),
       look_at: r.look.length ? r.look.map(l => ({ lines: l.lines, detail: plain(l.say) })) : undefined,
-      next: r.late.length ? 'An answer without an error can still be a wrong one. Save what the agent does on the old model while it still answers, and compare afterwards. The page says how.' : undefined, page };
+      next: r.late.length || r.unnamed.length ? 'An answer without an error can still be a wrong one. Save what the agent does on the old model while it still answers, and compare afterwards. The page says how.' : undefined, page };
   }
   if (name === 'fix_output_schema') {
     if (typeof args.schema !== 'string') throw new Error('Pass the schema as text.');
@@ -336,7 +337,7 @@ export async function answer(m, program = 'unknown') {
   if (m.id === undefined) return null;
   if (m.method === 'initialize') return ok({
     protocolVersion: VERSIONS.includes(m.params?.protocolVersion) ? m.params.protocolVersion : VERSIONS[1],
-    capabilities: { tools: {} }, serverInfo: { name: 'just-api', title: 'Just API', version: '1.18.0' },
+    capabilities: { tools: {} }, serverInfo: { name: 'just-api', title: 'Just API', version: '1.19.0' },
     instructions: 'Free checks for agents that work through APIs. Documents are read in memory and not stored. To test a whole agent after a change of its prompt, tools or model, or on a cheaper model, there is a program that runs on your own machine, free for two tasks: https://just-api.ai/agent-regression-test',
   });
   if (m.method === 'ping') return ok({});

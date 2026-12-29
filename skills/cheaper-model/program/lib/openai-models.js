@@ -89,6 +89,33 @@ export function toLuna(request) {
   return { body: b, changes, notes };
 }
 
+// Calls that name no model: the library picks one. Read from the requests of the newest releases, 28 December 2026 (tests/openai-switch/defaults.py).
+const PICKS = [
+  { by: 'LangChain', call: 'ChatOpenAI()', model: 'gpt-3.5-turbo', when: /langchain/i, not: /browser_use/, re: /\bChatOpenAI\s*\(/g },
+  { by: 'LangChain', call: 'OpenAI()', model: 'gpt-3.5-turbo-instruct', when: /from langchain[\w.]* import [^\n]*(?<!\w)OpenAI\b|\{[^}]*(?<!\w)OpenAI\b[^}]*\}\s*from\s*['"]@langchain\/openai/, re: /(?<![\w.])OpenAI\s*\(/g },
+  { by: 'LlamaIndex', call: 'OpenAI()', model: 'gpt-3.5-turbo', when: /from llama_index[\w.]*openai[\w.]* import [^\n]*(?<!\w)OpenAI\b/, re: /(?<![\w.])OpenAI\s*\(/g },
+  { by: 'LlamaIndex', call: 'as_query_engine()', model: 'gpt-3.5-turbo', when: /from llama_index/, not: /\bllm\b/i, re: /\.as_(?:query|chat)_engine\s*\(/g, maybe: true }, // Settings.llm can be set in another file
+  { by: 'LiveKit Agents', call: 'openai.LLM()', model: 'gpt-4.1', when: /livekit/, re: /(?<!\w)openai\.LLM\s*\(/g },
+  { by: 'Pipecat', call: 'OpenAILLMService()', model: 'gpt-4.1', when: /pipecat/, re: /\bOpenAILLMService\s*\(/g },
+];
+function inside(src, i) { // the text between the bracket at i and its partner
+  let deep = 0, q = '';
+  for (let k = i; k < src.length && k < i + 4000; k++) { const c = src[k];
+    if (q) { if (c === '\\') k++; else if (src.startsWith(q, k)) { k += q.length - 1; q = ''; } continue; }
+    if (c === '"' || c === "'" || c === '`') { q = src.startsWith(c.repeat(3), k) ? c.repeat(3) : c; k += q.length - 1; }
+    else if (c === '(') deep++; else if (c === ')' && !--deep) return src.slice(i + 1, k); }
+  return null;
+}
+export function unnamed(text, now) { // [{ by, call, model, lines, state, date, use, maybe }]
+  const src = String(text ?? ''), out = [];
+  for (const p of PICKS) { if (!p.when.test(src) || p.not?.test(src)) continue; const lines = [];
+    for (const m of src.matchAll(p.re)) { const args = inside(src, m.index + m[0].length - 1), row = src.slice(src.lastIndexOf('\n', m.index) + 1, m.index);
+      if (args === null || /^\s*(#|\/\/|\*|class\b|def\b|from\b|import\b)/.test(row) || (!p.maybe && (/\bmodel|engine|deployment|base_?url|api_base|\*\*|\.\.\./i.test(args) || /^\s*(["'`]|[\w.]+\s*$)/.test(args)))) continue;
+      lines.push(src.slice(0, m.index).split('\n').length); }
+    if (lines.length) out.push({ ...openaiStatus(p.model, now), by: p.by, call: p.call, model: p.model, lines: [...new Set(lines)], ...(p.maybe ? { maybe: true } : {}) }); }
+  return out;
+}
+
 // A request for a model that reasons, such as gpt-5: OpenAI's own replacement. With tools in Chat Completions only GPT-6 Luna is left, without reasoning.
 const QUICK = /^(gpt-3\.5-turbo|gpt-4|gpt-4-turbo|gpt-4\.1-nano)$/, THINKS = /^(gpt-5|gpt-5-mini|gpt-5\.1|o1|o3|o3-mini|o4-mini)$/;
 export function toCurrent(request, now) {
@@ -111,13 +138,13 @@ export function toCurrent(request, now) {
 
 // Code, an n8n workflow or a request body: which models end when, what else to look at, and the corrected request where there is one.
 export function openaiCheck(text, now) {
-  const src = String(text ?? ''), models = openaiIn(src, now), late = models.filter(m => m.state !== 'on'), out = { models, late, look: [] };
+  const src = String(text ?? ''), models = openaiIn(src, now), late = models.filter(m => m.state !== 'on'), out = { models, late, look: [], unnamed: unnamed(src, now) };
   let j; try { j = JSON.parse(src); } catch {}
   if (j && typeof j.model === 'string' && (Array.isArray(j.messages) || 'input' in j)) { const r = toCurrent(j, now); if (r) out.request = r; return out; }
   const nodes = (Array.isArray(j) ? j : j?.nodes)?.filter?.(n => n?.type && openaiIn(JSON.stringify(n.parameters ?? {}), now).some(m => m.state !== 'on'));
   if (nodes?.length) { // From version 1.3 of n8n's OpenAI node on, the Responses API is on unless the node says otherwise.
     out.nodes = nodes.map(n => ({ name: n.name, model: openaiIn(JSON.stringify(n.parameters), now).filter(m => m.state !== 'on').map(m => m.id).join(', '), chat: /lmChatOpenAi$/.test(n.type) && (!(n.typeVersion >= 1.3) || n.parameters?.responsesApiEnabled === false) })); return out; }
-  if (!late.length) return out;
+  if (!late.length && !out.unnamed.length) return out;
   const chat = /chat\.completions|chat\/completions/.test(src), lines = re => src.split('\n').flatMap((l, i) => (re.test(l) ? [i + 1] : [])).slice(0, 5);
   const add = (re, say) => { const l = lines(re); if (l.length) out.look.push({ lines: l, say }); };
   add(/\bmax_?tokens\b/i, 'Chat Completions calls the limit `max_completion_tokens` now. The Responses API calls it `max_output_tokens`.');
