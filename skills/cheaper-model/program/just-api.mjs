@@ -8,7 +8,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve as abs } from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { answerKey, compare, createCopy, freeFields, settle, onceKey, operations, outcome, pageable } from './lib/api.mjs';
+import { answerKey, bare, compare, createCopy, freeFields, settle, onceKey, operations, outcome, pageable } from './lib/api.mjs';
 import { check, resolve } from './lib/check.js';
 import { load as yaml } from './lib/js-yaml.mjs';
 import { bugs } from './lib/bugs.mjs';
@@ -290,10 +290,10 @@ const extras = (t, exp, r, ops) => (isAnswer(t) ? (answerKey(r.answer) === answe
 
 function agreed(t, runs) {
   const groups = new Map();
-  for (const r of runs) { const k = isAnswer(t) ? answerKey(r.answer) : JSON.stringify(outcome(r.writes)); groups.set(k, [...(groups.get(k) || []), r]); }
+  for (const r of runs) { const k = isAnswer(t) ? answerKey(r.answer) : JSON.stringify(outcome(r.writes.map(w => bare(w)))); groups.set(k, [...(groups.get(k) || []), r]); }
   const best = [...groups.values()].sort((a, b) => b.length - a.length)[0];
   if (!best || best.length < Math.max(2, Math.ceil(runs.length * 0.8))) return null;
-  return isAnswer(t) ? { answer: best[0].answer } : { writes: best[0].writes };
+  return isAnswer(t) ? { answer: best[0].answer } : { writes: best[0].writes.map(w => bare(w)) };
 }
 
 function why(t, exp, r) {
@@ -304,7 +304,7 @@ function why(t, exp, r) {
   }
   for (const x of new Set(r.calls.flatMap(c => (c.inside || []).map(m => `It wrote the field ${m.to} inside the text of ${m.from}, in ${c.call}.`)))) out.push(x);
   if (isAnswer(t)) { if (answerKey(r.answer) !== answerKey(exp.answer)) out.push(`It answered ${r.answer ?? 'nothing'} instead of ${exp.answer}.`); if (r.writes.length) out.push(`It changed data although the task only asks a question: ${r.writes.map(w => w.call).join(', ')}.`); return out; }
-  const free = freeFields(exp.writes), want = outcome(settle(exp.writes, r.writes), free), got = outcome(r.writes, free), missing = [];
+  const free = freeFields(exp.writes), want = outcome(settle(exp.writes, r.writes), free), got = outcome(r.writes.map(w => bare(w, exp.writes)), free), missing = [];
   for (const w of want) { const i = got.indexOf(w); if (i < 0) missing.push(w); else got.splice(i, 1); }
   const say = w => { const x = JSON.parse(w); return `${x.call} with ${JSON.stringify(x.with)}`; };
   for (const w of missing) out.push(`Missing: ${say(w)}`);

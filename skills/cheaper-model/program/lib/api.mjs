@@ -225,6 +225,9 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
   // A cursor that must be a whole number counts rows. Any other cursor is the ID of the last row.
   const whole = (op, name) => { const s = op.tool ? op.body?.properties?.[name] : op.params.find(p => p.name === name)?.schema; return [].concat(s?.type || []).includes('integer'); };
 
+  // {"id": "t_1", "data": {"status": "open"}}: the fields inside belong to the record, unless its records have a field "data" of their own.
+  const unwrap = (input, sample) => { const out = {}, plain = x => x && typeof x === 'object' && !Array.isArray(x); for (const [k, v] of Object.entries(input)) if (WRAP.test(snake(k)) && plain(v) && sample && !(k in sample)) Object.assign(out, v); else out[k] = v; return out; };
+
   function list(op, args) {
     const said = sizes(op);
     let rows = table(op.on), size = said.usual, start = 0;
@@ -285,7 +288,7 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
     // A trial call, such as confirm: false or dry_run: true, changes nothing.
     const trial = op.reads || Object.entries(input).some(([k, v]) => (/^confirm(ed)?$/.test(snake(k)) && v === false) || (/^(dry_?run|preview|simulate|validate_?only|test_?mode)$/.test(snake(k)) && v === true));
     if (op.kind === 'create' && trial) return { status: 200, trial, body: { preview: true, ...clone(op.tool ? input : body || {}) } };
-    if (op.kind === 'create') { const row = { id: newId(op.on), ...parents, ...clone(op.tool ? input : body || {}), ...(op.set || {}) }; for (const [name, by] of Object.entries(op.set_by || {})) if (by[input?.[name]]) Object.assign(row, clone(by[input[name]])); rows.push(row); return { status: 201, body: row }; }
+    if (op.kind === 'create') { const row = { id: newId(op.on), ...parents, ...clone(unwrap(op.tool ? input : body || {}, rows[0])), ...(op.set || {}) }; for (const [name, by] of Object.entries(op.set_by || {})) if (by[input?.[name]]) Object.assign(row, clone(by[input[name]])); rows.push(row); return { status: 201, body: row }; }
     // get_balance and get_account name no record: there is only one.
     const row = wanted === undefined ? (op.kind === 'get' && !key && rows.length === 1 ? rows[0] : undefined) : rows.find(r => Object.entries(r).some(([k, v]) => (k === key || snake(k) === snake(key) || k === 'id' || k === op.match?.[key]) && String(v) === String(wanted)));
     if (!row) {
@@ -296,7 +299,7 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
     for (const [field, allowed] of Object.entries(op.only_if || {})) if (![].concat(allowed).includes(row[field])) return { status: 409, body: { error: op.error || `not possible while ${field} is ${row[field]}` } };
     if (trial) return { status: 200, trial, body: { preview: true, ...clone(row) } };
     if (op.kind === 'delete') { rows.splice(rows.indexOf(row), 1); return { status: 200, body: { deleted: true } }; }
-    if (op.kind === 'update') Object.assign(row, clone(Object.fromEntries(Object.entries(op.tool ? input : body || {}).filter(([k]) => k !== key && k !== onceKey(op)).map(([k, v]) => [op.match?.[k] || (k in row ? k : Object.keys(row).find(f => snake(f) === snake(k)) || k), v]))));
+    if (op.kind === 'update') Object.assign(row, clone(Object.fromEntries(Object.entries(unwrap(op.tool ? input : body || {}, row)).filter(([k]) => k !== key && k !== onceKey(op)).map(([k, v]) => [op.match?.[k] || (k in row ? k : Object.keys(row).find(f => snake(f) === snake(k)) || k), v]))));
     if (op.set) Object.assign(row, clone(op.set));
     for (const [name, by] of Object.entries(op.set_by || {})) if (by[input[name]]) Object.assign(row, clone(by[input[name]]));
     return { status: 200, body: clone(row) };
@@ -308,10 +311,12 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
     if (!op.tool) for (const p of op.params) { if (p.required && (args[p.name] === undefined || args[p.name] === '')) bad ||= `missing parameter: ${p.name}`; if (args[p.name] !== undefined && p.schema?.enum && !p.schema.enum.map(String).includes(String(args[p.name]))) bad ||= `${p.name} must be one of ${p.schema.enum.join(', ')}`; }
     // A call repeated with the same idempotency key gets the first answer again and changes nothing. The same update sent twice counts once too.
     const k = onceKey(op), keyed = !!(k && input?.[k]), sent = !bad && op.write && (keyed ? op.id + ' ' + input[k] : op.kind === 'update' && !op.set ? op.id + ' ' + JSON.stringify([args, body]) : null), before = sent && done.get(sent);
+    const old = !bad && op.write && op.kind === 'update' ? run({ ...op, kind: 'get', only_if: undefined }, args, body) : null;
     let res = bad ? { status: 400, body: { error: bad } } : before && (keyed || JSON.stringify(before.row) === JSON.stringify(run({ ...op, kind: 'get', only_if: undefined }, args, body).body)) ? { ...before.res, again: true } : run(op, args, body);
     if (sent && res.status < 300 && !res.trial && !res.again) done.set(sent, { res: clone(res), row: clone(res.body) });
     if (op.write && res.status < 300 && !res.trial && !res.again) {
-      writes.push({ call: op.id, with: clone(op.tool ? args : { ...Object.fromEntries((op.names || []).map(n => [n, args[n]])), ...(body || {}) }) });
+      const same = old?.status === 200 ? unchanged(op, (op.tool ? args : body) || {}, old.body) : [];
+      writes.push({ call: op.id, with: clone(op.tool ? args : { ...Object.fromEntries((op.names || []).map(n => [n, args[n]])), ...(body || {}) }), ...(same.length && { same }) });
       if (faults[op.id] === 'timeout_once' && !failed[op.id]) { failed[op.id] = true; res = { status: 504, body: { error: 'gateway timeout' } }; }
     }
     calls.push({ call: op.id, input: clone(op.tool ? args : { ...args, ...(body ? { body } : {}) }), status: res.status, out: JSON.stringify(res.body ?? null).slice(0, 500), ...(res.cut && { cut: true }), ...(res.asked && { next_page: true }), ...inside(op, input) });
@@ -361,6 +366,23 @@ function tidy(v, k = '', free) {
   if (typeof v === 'string') return free.has(k) || TEXT.test(snake(k)) || (v.length > 60 && /\s/.test(v)) ? '(text)' : v.trim().replace(/\s+/g, ' ').replace(/[.,;]+$/, '');
   return v;
 }
+// Many update calls take the whole record. A value the record has already changes nothing: the paths of such fields, without the ID.
+const WRAP = /^(data|fields?|values?|properties|attributes|patch|changes|updates?|row|record)$/;
+function unchanged(op, input, row) {
+  const has = (k, v) => { const f = op.match?.[k] || (k in row ? k : Object.keys(row).find(x => snake(x) === snake(k))); return f !== undefined && JSON.stringify(row[f]) === JSON.stringify(v); }, out = [];
+  for (const [k, v] of Object.entries(input)) {
+    if (k === op.key || k === onceKey(op) || op.names?.includes(k)) continue;
+    if (WRAP.test(snake(k)) && v && typeof v === 'object' && !Array.isArray(v) && !(k in row)) out.push(...Object.keys(v).filter(n => has(n, v[n])).map(n => k + '.' + n)); else if (has(k, v)) out.push(k);
+  }
+  return out;
+}
+// A write without the fields that stayed the same, except those that an expected write names.
+export function bare(w, expected = []) {
+  if (!w.same?.length) return w;
+  const at = (o, path) => path.split('.').reduce((x, k) => (x && typeof x === 'object' ? x[k] : undefined), o), out = clone(w.with), whole = f => f in w.with;
+  for (const f of w.same) if (!expected.some(e => e.call === w.call && (whole(f) ? e.with?.[f] : at(e.with, f)) !== undefined)) { if (whole(f)) delete out[f]; else { const i = f.indexOf('.'); delete out[f.slice(0, i)][f.slice(i + 1)]; } }
+  return { call: w.call, with: out };
+}
 // Fields whose expected value is "(text)" are free text, whatever their name.
 export function freeFields(writes = [], out = {}) {
   const walk = (v, k, set) => { if (v === '(text)') set.add(k); else if (v && typeof v === 'object') for (const [n, x] of Object.entries(v)) walk(x, Array.isArray(v) ? k : n, set); };
@@ -392,7 +414,7 @@ export function compare(expected, writes, ops) {
   if (left.length !== expected.length) return null;
   // Exact matches go first, so that a write with extra fields never takes the place of an exact one.
   const todo = [];
-  const take = (w, only) => { const schema = ops.find(o => o.id === w.call)?.body; for (const [i, g] of left.entries()) { const c = g.call === w.call && covers(t(w), t(g), schema); if (c && (!only || !c.length)) { left.splice(i, 1); return c; } } return null; };
+  const take = (w, only) => { const schema = ops.find(o => o.id === w.call)?.body; for (const [i, g] of left.entries()) { const c = g.call === w.call && covers(t(w), t(g), schema)?.filter(x => !g.same?.includes(x.field)); if (c && (!only || !c.length)) { left.splice(i, 1); return c; } } return null; };
   for (const w of expected) if (!take(w, true)) todo.push(w);
   for (const w of todo) { const c = take(w, false); if (!c) return null; extra.push(...c.filter(x => !(w.may || []).includes(x.field))); }
   return extra;
