@@ -40,6 +40,17 @@ export function speech(n, taken = new Set([n.name])) { // the nodes in place of 
 // older: for n8n before 2.34, which has no Extra Body. Then the nodes move to their newer versions, which use the Responses API.
 // GPT-6 takes a temperature and a Top P of 1 also while it reasons, and nothing else (measured against the real API: comet.com/site/blog/gpt-4o-retirement-what-breaks).
 const tuned = o => [o.temperature, o.topP].some(v => v != null && v !== 1) || [o.frequencyPenalty, o.presencePenalty, o.frequency_penalty, o.presence_penalty].some(v => v != null && v !== 0);
+// "Transcribe a Recording" always asks for whisper-1 and does not say so in the file; its model ends on 26 February 2027, and the step has no field to change it.
+// One request does the same with gpt-transcribe, which takes `languages` in place of `language` and gives only json: https://developers.openai.com/api/docs/guides/speech-to-text
+const HEARD = 'https://api.openai.com/v1/audio/transcriptions', TEXT_ONLY = 'gives the text only: no timestamps, no subtitles, no names of speakers';
+const field = (name, value) => ({ name, value });
+function transcribe(n) {
+  const p = n.parameters ?? {}, o = p.options ?? {};
+  n.type = 'n8n-nodes-base.httpRequest'; n.typeVersion = 4.2;
+  n.parameters = { method: 'POST', url: HEARD, authentication: 'predefinedCredentialType', nodeCredentialType: 'openAiApi', sendBody: true, contentType: 'multipart-form-data',
+    bodyParameters: { parameters: [field('model', 'gpt-transcribe'), { parameterType: 'formBinaryData', name: 'file', inputDataFieldName: p.binaryPropertyName || 'data' }, ...(o.language ? [field('languages[]', o.language)] : [])] }, options: {} };
+  return o;
+}
 export function n8nFix(input, now, { older = false } = {}) {
   const src = typeof input === 'string' ? json(input) : input;
   if (!Array.isArray(src?.nodes) || !src.nodes.some(n => typeof n?.type === 'string')) return null;
@@ -110,6 +121,18 @@ export function n8nFix(input, now, { older = false } = {}) {
         if (n.onError || n.continueOnFail) say.push('What the old node did after an error is not taken over.');
         done(); continue;
       }
+      if (resource === 'audio' && p.operation === 'transcribe') {
+        if (!late('whisper-1')) continue;
+        row.stops = true; const o = transcribe(n);
+        say.push('An HTTP Request node in its place, with `gpt-transcribe` and your OpenAI credential. The step of n8n always asks for `whisper-1` and has no field for another model. The text is still in the field `text`.');
+        if (o.language) say.push('The language moved to `languages`, the name that the new model takes.');
+        if (+o.temperature) say.push('`temperature` removed: with the new model, try it without first.');
+        done(); continue;
+      }
+      if (resource === 'audio' && p.operation === 'translate') {
+        if (!late('whisper-1')) continue;
+        row.use = undefined; row.stops = true; hand('OpenAI ends this address together with `whisper-1`, and replaces it only with a live session, which this step cannot open. Transcribe the recording with `gpt-transcribe`, and let a chat model put the text into English.'); continue;
+      }
       const field = resource === 'text' ? 'modelId' : p.modelId ? 'modelId' : 'model', m = value(p[field]);
       if (typeof m !== 'string' || !m) continue;
       if (m.startsWith('=')) { hand('The model comes from an expression. Look at the node that sets it.'); continue; }
@@ -131,7 +154,18 @@ export function n8nFix(input, now, { older = false } = {}) {
     } else if (type === 'lmOpenAi' || type === 'openAiAssistant') hand(type === 'lmOpenAi' ? 'The OpenAI Model node uses an old kind of request, and n8n 3.0 no longer has it. Replace it with the OpenAI Chat Model node.' : 'OpenAI switched the Assistants API off on 26 August 2026, and n8n 3.0 no longer has this node. Use an AI Agent node.');
     else if (/^httpRequest/.test(type) && /api\.openai\.com/.test(JSON.stringify(p.url ?? ''))) {
       const old = openaiIn(JSON.stringify(p), now).filter(m => m.state === 'off' || m.state === 'soon'); if (!old.length) continue;
-      late(old[0].id); const field = ['jsonBody', 'body'].find(k => typeof p[k] === 'string' && !p[k].startsWith('=') && typeof json(p[k])?.model === 'string');
+      late(old[0].id); const url = JSON.stringify(p.url);
+      if (/audio\/translations/.test(url)) { row.use = undefined; hand('OpenAI ends this address on 26 February 2027, together with `whisper-1`. Transcribe the recording with `gpt-transcribe`, and let a chat model put the text into English.'); continue; }
+      if (/audio\/speech/.test(url)) { hand('No model is left for this address after 6 January 2027. The page https://just-api.ai/openai-tts-shutdown has nodes that can stand in its place.'); continue; }
+      if (/audio\/transcriptions/.test(url)) {
+        const list = p.bodyParameters?.parameters, at = k => list?.find?.(q => q?.name === k), form = at('response_format');
+        if (row.use !== 'gpt-transcribe' || !Array.isArray(list) || value(at('model')?.value) !== row.was || (form && form.value !== 'json') || list.some(q => /timestamp|chunking|speaker/.test(q?.name))) { hand(`Change the model to \`gpt-transcribe\`, and \`language\` to \`languages[]\`. It ${TEXT_ONLY}.`); continue; }
+        at('model').value = 'gpt-transcribe'; say.push(`Model: \`${row.was}\` is now \`gpt-transcribe\`. It ${TEXT_ONLY}.`);
+        if (at('language')) { at('language').name = 'languages[]'; say.push('`language` is now `languages[]`, the name that the new model takes.'); }
+        if (at('temperature')) { list.splice(list.indexOf(at('temperature')), 1); say.push('`temperature` removed: with the new model, try it without first.'); }
+        done(); continue;
+      }
+      const field = ['jsonBody', 'body'].find(k => typeof p[k] === 'string' && !p[k].startsWith('=') && typeof json(p[k])?.model === 'string');
       if (field && row.use === NEW) { const r = toLuna(json(p[field])); p[field] = JSON.stringify(r.body, null, 2); say.push(...r.changes, ...r.notes); done(); }
       else hand('A request that you wrote yourself. Change the model there, and look at `temperature` and `max_tokens`: GPT-6 refuses the first while it reasons, and the second always (`max_completion_tokens` is the new name).');
     }
