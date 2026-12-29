@@ -34,6 +34,25 @@ Other ways to ask:
 
 > What did my Claude Code subagents cost this month?
 
+## Models that OpenAI switches off in January 2027
+
+| What | Until | What to change |
+| --- | --- | --- |
+| gpt-5, gpt-5-mini, gpt-5-nano, o3 | already off since 11 December 2026 | [The error message and the new names](https://just-api.ai/openai-model-has-been-deprecated) |
+| tts-1, tts-1-hd, gpt-4o-mini-tts | 6 January 2027 | [Two ways out, and a free bridge](https://just-api.ai/openai-tts-shutdown) |
+| gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini | 14 January 2027 | [What breaks when you change only the name](https://just-api.ai/gpt-4o-gpt-4-1-shutdown) |
+
+The dates are from [OpenAI's list](https://developers.openai.com/api/docs/deprecations). The program finds these names in a folder and says what to write instead. A new name alone is often not enough: the pages above say which settings the new model refuses. The command is free, calls no model and sends nothing:
+
+```
+npm install -g https://just-api.ai/just-api.tgz
+just-api models
+```
+
+Your agent lives in a builder? There is a page for each: [n8n](https://just-api.ai/n8n-gpt-4o-shutdown), [Make](https://just-api.ai/make-gpt-4o-shutdown), [Zapier](https://just-api.ai/zapier-gpt-4o-shutdown), [Bubble and FlutterFlow](https://just-api.ai/bubble-gpt-4o-shutdown), [Dify](https://just-api.ai/dify-gpt-4o-shutdown), [Flowise](https://just-api.ai/flowise-gpt-4o-shutdown), [Azure OpenAI](https://just-api.ai/azure-gpt-4o-retirement), [other agent platforms](https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms).
+
+## Testing an agent
+
 For an agent, Claude reads its prompt and tools from your code, drafts a test, shows you the tasks with their right outcomes, and asks before it starts a run. The program in this plugin then runs every task on both models against a simulated copy of your tools. Your real tools and APIs are never called.
 
 An example from start to end: https://just-api.ai/claude-code
