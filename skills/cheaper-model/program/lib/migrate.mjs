@@ -53,8 +53,8 @@ export function migrate({ dir = '.', to, json, fail, log = console.log }) {
   const newer = new Map(); // These models still run, so one line for each is enough.
   for (const x of all.filter(x => x.kind === 'newer')) { const k = `${x.found} -> ${x.use || TARGETS[target || newestOf(x.found)]}`, v = newer.get(k) || { n: 0, files: new Set() }; v.n++; v.files.add(x.file); newer.set(k, v); }
   if (newer.size) { log(`\n${target ? 'Other models in your code' : 'Models with a newer version'}`); for (const [k, v] of [...newer].sort((a, b) => b[1].n - a[1].n)) log(`  ${k}: ${v.n} time${s(v.n)}, ${v.files.size === 1 ? [...v.files][0] : v.files.size + ' files'}`); }
-  const settings = count('setting'), ended = count('ended');
-  log(`\nRead ${r.files} files: ${settings} setting${s(settings)} to look at, ${ended} time${s(ended)} a model that is switched off or has a date, ${count('newer')} with a newer version. Nothing was changed.
+  const settings = count('setting'), ended = count('ended'), py = count('package');
+  log(`\nRead ${r.files} files: ${settings} setting${s(settings)} to look at, ${ended} time${s(ended)} a model that is switched off or has a date, ${count('newer')} with a newer version${py ? `, ${py} time${s(py)} something that the Python package anthropic no longer takes` : ''}. Nothing was changed.
 A search by pattern: some hits will be harmless, and values that your code puts together elsewhere stay unseen.
 To convert a request: https://just-api.ai/claude-request-converter
 To see if your agent still does its tasks after the move: just-api run --from <old model> --to <new model>`);

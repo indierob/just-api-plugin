@@ -179,6 +179,12 @@ const RULES = [ // [pattern, what to do, true: only on the 5.6 models, 'thinks':
   [String.raw`["'](?:context-1m|interleaved-thinking|output-128k|token-efficient-tools|effort-2025|computer-use)-[\d-]+["']`, () => 'The new models do not need this beta header. Remove it.'],
   [String.raw`<(?:thinking|reasoning|scratchpad)>`, () => 'If this asks the model to write down its reasoning, it may decline. Remove the instruction.'],
 ];
+// What the Python package anthropic no longer takes since 1.0 and 2.0. Only in files that import it.
+const PYTHON = [
+  [String.raw`\b(?:Beta)?MessageParam\(`, () => 'From `anthropic` 2.0 on this is a [TypeError](https://just-api.ai/anthropic-python-upgrade-errors): `Cannot instantiate typing.Union`. Write a dict: `{"role": …, "content": …}`.'],
+  [String.raw`\bhttpx\.(?:Client|AsyncClient|Timeout|Limits|Proxy|(?:Async)?HTTPTransport|(?:Mock|ASGI|WSGI)Transport)\(`, () => 'If this goes to Claude’s package, take it from `httpx2`. `anthropic` 1.0 and later [refuse objects of `httpx`](https://just-api.ai/anthropic-python-upgrade-errors#httpx2).'],
+  [String.raw`\b(?:HUMAN|AI)_PROMPT\b|\.completions\.create\((?=[\s\S]{0,200}max_tokens_to_sample)`, () => 'Gone from `anthropic` 1.0 on. Use `client.messages.create`.'],
+];
 export function scanCode(text, target) {
   const src = String(text), line = i => src.slice(0, i).split('\n').length, found = [], ids = [...src.matchAll(new RegExp(ID, 'g'))];
   const tos = [...new Set(target ? [target] : ids.map(m => newestOf(m[0])).filter(Boolean))]; if (!tos.length) tos.push('claude-sonnet-5-6');
@@ -188,6 +194,7 @@ export function scanCode(text, target) {
   }
   const strict = tos.find(t => t !== 'claude-haiku-5-5');
   for (const [re, say, only] of RULES) { if (only === true && !strict || only === 'thinks' && !strict && new RegExp(String.raw`type${V}["']disabled["']`).test(src)) continue; for (const m of src.matchAll(new RegExp(re, 'gi'))) found.push({ line: line(m.index), kind: 'setting', found: m[0].replace(/\s+/g, ' ').slice(0, 80), do: say(TARGETS[strict || tos[0]]) }); }
+  if (/^\s*(?:from|import)\s+anthropic\b/m.test(src)) for (const [re, say] of PYTHON) for (const m of src.matchAll(new RegExp(re, 'g'))) found.push({ line: line(m.index), kind: 'package', found: m[0], do: say() });
   const seen = new Set();
   return { to: tos, ids: ids.length, found: found.sort((a, b) => a.line - b.line).filter(f => { const k = f.line + f.do; return !seen.has(k) && seen.add(k); }) };
 }

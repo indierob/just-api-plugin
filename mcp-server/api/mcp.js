@@ -237,7 +237,7 @@ export async function call(name, args = {}) {
     const r = move(args.request, args.target), page = 'https://just-api.ai/claude-request-converter';
     return r.kind === 'request'
       ? { target: r.to, nothing_to_change: r.fine, changes: r.changes, to_do: r.todo, good_to_know: r.notes, request: r.body, page }
-      : { targets: r.to, finding_count: r.found.length, findings: r.found.slice(0, 200).map(f => ({ line: f.line, kind: { setting: 'setting that changed', ended: 'model switched off or with a date', newer: 'model with a newer version' }[f.kind], found: f.found, what_to_do: f.do })), limits: 'Only this text was searched. Values that the code puts together elsewhere were not seen.', page };
+      : { targets: r.to, finding_count: r.found.length, findings: r.found.slice(0, 200).map(f => ({ line: f.line, kind: { setting: 'setting that changed', ended: 'model switched off or with a date', newer: 'model with a newer version', package: 'refused by the Python package anthropic' }[f.kind], found: f.found, what_to_do: f.do })), limits: 'Only this text was searched. Values that the code puts together elsewhere were not seen.', page };
   }
   if (name === 'check_claude_models') {
     if (typeof args.text !== 'string') throw new Error('Pass a model name or some code as text.');
