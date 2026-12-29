@@ -39,7 +39,7 @@ Other ways to ask:
 | What | Until | What to change |
 | --- | --- | --- |
 | gpt-5, gpt-5-mini, gpt-5-nano, o3 | already off since 11 December 2026 | [The error message and the new names](https://just-api.ai/openai-model-has-been-deprecated) |
-| tts-1, tts-1-hd, gpt-4o-mini-tts | 6 January 2027 | [Two ways out, and a free bridge](https://just-api.ai/openai-tts-shutdown) |
+| tts-1, tts-1-hd, gpt-4o-mini-tts | 6 January 2027 | [Two ways out](https://just-api.ai/openai-tts-shutdown), and [a free bridge](https://github.com/indierob/just-api-plugin/tree/main/speech-bridge) that keeps `/v1/audio/speech` working, also with Docker |
 | gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini | 14 January 2027 | [What breaks when you change only the name](https://just-api.ai/gpt-4o-gpt-4-1-shutdown) |
 
 The dates are from [OpenAI's list](https://developers.openai.com/api/docs/deprecations). The program finds these names in a folder and says what to write instead. A new name alone is often not enough: the pages above say which settings the new model refuses. The command is free, calls no model and sends nothing:

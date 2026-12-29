@@ -1,0 +1,15 @@
+# Builds the image of the speech bridge and asks it for sound. A stand-in answers in place of OpenAI.
+name: speech-bridge
+on:
+  push: { branches: [main], paths: ['speech-bridge/**', '.github/workflows/speech-bridge.yml'] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: sh speech-bridge/test/docker.sh

@@ -1,0 +1,7 @@
+# Your other services in this file reach it at http://speech:8790/v1
+# There is no key in here: each request brings its own, as it did for OpenAI.
+services:
+  speech:
+    build: https://github.com/indierob/just-api-plugin.git#main:speech-bridge
+    restart: unless-stopped
+    ports: ["127.0.0.1:8790:8790"]
