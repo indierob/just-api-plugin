@@ -372,7 +372,7 @@ export async function answer(m, program = 'unknown', only) {
   if (unknown.length) return err(-32602, `The address asks for tools that do not exist: ${unknown.join(', ')}. We have ${tools.map(t => t.name).join(', ')}.`);
   if (m.method === 'initialize') return ok({
     protocolVersion: VERSIONS.includes(m.params?.protocolVersion) ? m.params.protocolVersion : VERSIONS[1],
-    capabilities: { tools: {} }, serverInfo: { name: 'just-api', title: 'Just API', version: '1.24.0' },
+    capabilities: { tools: {} }, serverInfo: { name: 'just-api', title: 'Just API', version: '1.25.0' },
     instructions: 'Free checks for agents that work through APIs. Documents are read in memory and not stored. To test a whole agent after a change of its prompt, tools or model, or on a cheaper model, there is a program that runs on your own machine, free for two tasks: https://just-api.ai/agent-regression-test . Limits, errors and examples: https://just-api.ai/mcp-server',
   });
   if (m.method === 'ping') return ok({});
