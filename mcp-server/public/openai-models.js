@@ -55,11 +55,14 @@ export function openaiStatus(id, now = Date.now()) {
 
 // o1 and o3 are common names in code, so they count only in quotes.
 const NAME = /(?<![\w.-])(?:gpt-[a-z0-9][\w.-]*|chatgpt-[\w.-]+|o[134]-(?:mini|pro|preview|deep-research)[\w-]*|(?<=["'`](?:openai[/:])?)o[13](?:-\d{4}-\d{2}-\d{2})?(?=["'`])|dall-e-[23]|whisper-1|tts-1(?:-hd)?|babbage-002|davinci-002|computer-use-preview[\d-]*)(?![\w])/g;
+// 'o1' in quotes is often an order or an object. It counts as a model where the line or the file speaks of one.
+const about = (src, i) => src.trim().length < 40 || /openai|\bgpt-\d/i.test(src) || /model|llm|engine/i.test(src.slice(src.lastIndexOf('\n', i) + 1, (src.indexOf('\n', i) + 1 || src.length + 1) - 1));
 export function openaiIn(text, now) { // every OpenAI model of our list that a text names, once, with its lines
   const src = String(text ?? ''), by = new Map(); let line = 1, at = 0;
   for (const m of src.matchAll(NAME)) {
     for (; at < m.index; at++) if (src[at] === '\n') line++;
     const k = m[0].replace(/[.-]+$/, ''); if (openaiStatus(k).state === 'unknown') continue;
+    if (/^o[13]$/.test(k) && !about(src, m.index)) continue;
     if (!by.has(k)) by.set(k, []); const l = by.get(k); if (l.at(-1) !== line) l.push(line);
   }
   const rank = { off: 0, soon: 1, on: 2 };
