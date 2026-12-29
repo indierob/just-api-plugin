@@ -20,7 +20,8 @@ export function workflows({ paths = [], out = 'n8n-repaired', json, older, calen
     read += parts.filter(p => p.r).length;
     const found = parts.flatMap(p => (p.r?.found ?? []).map(x => ({ ...x, workflow: p.w.name }))); if (!found.length) continue;
     let copy = null; if (found.some(x => x.fixed)) { copy = join(target, name); mkdirSync(dirname(copy), { recursive: true }); writeFileSync(copy, JSON.stringify(many ? parts.map(p => p.r?.doc ?? p.w) : parts[0].r.doc, null, 2) + '\n'); }
-    rows.push({ file, copy, nodes: found.map(x => ({ workflow: x.workflow, node: x.name, model: x.was ?? null, state: x.title ?? when(x), repaired: !!x.fixed, ...(!calendar && { nameAloneFails: !!x.stops }), changes: x.say.map(text) })) });
+    const quiet = parts.flatMap(p => (p.r?.quiet ?? []).map(q => ({ workflow: p.w.name, node: q.name, what: text(q.say) })));
+    rows.push({ file, copy, ...(quiet.length && { hidesErrors: quiet }), nodes: found.map(x => ({ workflow: x.workflow, node: x.name, model: x.was ?? null, state: x.title ?? when(x), repaired: !!x.fixed, ...(!calendar && { nameAloneFails: !!x.stops }), changes: x.say.map(text) })) });
   }
   if (json) return log(JSON.stringify({ workflows: read, files: rows }, null, 2));
   if (!read) return log(`No n8n workflow in ${files.length} JSON files.`);
@@ -28,6 +29,7 @@ export function workflows({ paths = [], out = 'n8n-repaired', json, older, calen
   for (const r of rows) {
     log(`\n${relative('.', r.file) || r.file}`);
     for (const n of r.nodes) log(`  ${n.repaired ? 'repaired' : 'BY HAND '}  ${n.node}: ${n.model ? `${n.model}, ` : ''}${n.state}${n.changes.map(c => `\n              ${c}`).join('')}`);
+    for (const q of r.hidesErrors ?? []) log(`  HIDDEN    ${q.node}: ${q.what}\n              Settings, On Error: Stop Workflow. Or connect the error output to a step that tells you.`);
     if (r.copy) log(`  -> ${relative('.', r.copy)}`);
   }
   const all = rows.flatMap(r => r.nodes), hand = all.filter(n => !n.repaired).length;

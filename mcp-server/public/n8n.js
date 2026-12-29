@@ -141,6 +141,24 @@ export function n8nFix(input, now, { older = false } = {}) {
     for (const c of Object.values(doc.connections ?? {})) for (const outs of Object.values(c ?? {})) for (const l of [outs].flat(3)) if (l?.node === n.name) l.node = s.first;
     doc.nodes.splice(doc.nodes.indexOf(n), 1, ...s.nodes); Object.assign((doc.connections ??= {}), s.links);
   }
-  return { doc, found, fixed: found.filter(r => r.fixed), hand: found.filter(r => r.hand) };
+  return { doc, found, fixed: found.filter(r => r.fixed), hand: found.filter(r => r.hand), quiet: quiet(src, found) };
+}
+// Steps that hide the end of their model: they are set to go on after an error. Measured in n8n 1.123.112, 2.50.20 and 3.8.0 (tests/n8n/after.mjs): the workflow stays green,
+// an agent passes on an error without an answer, and a classifier puts every item into its first output.
+function quiet(src, found) {
+  const by = new Map(src.nodes.map(n => [n?.name, n])), out = new Map();
+  for (const r of found) {
+    if (r.refused || !(r.state === 'off' || r.state === 'soon' || r.state === 'none')) continue;
+    for (const n of r.type === 'lmChatOpenAi' ? (src.connections?.[r.name]?.ai_languageModel ?? []).flat().map(l => by.get(l?.node)) : [by.get(r.name)]) {
+      if (!n || n.disabled || out.has(n.name)) continue;
+      const on = n.onError ?? (n.continueOnFail === true ? 'continueRegularOutput' : ''), type = String(n.type).split('.').pop(), ports = src.connections?.[n.name]?.main ?? [];
+      const loose = on === 'continueErrorOutput' && !(ports.length > 1 && ports.at(-1)?.length); // the error output is the last one, and nothing hangs on it
+      if (on !== 'continueRegularOutput' && !loose) continue;
+      const first = type === 'textClassifier' ? n.parameters?.categories?.categories?.[0]?.category : type === 'sentimentAnalysis' ? String(n.parameters?.options?.categories || 'Positive').split(',')[0].trim() : '';
+      out.set(n.name, { name: n.name, say: loose ? 'After an error the item goes to the error output, and nothing is connected there. It disappears, and the workflow stays green.'
+        : first ? `After an error every item goes to the first output, \`${first}\`, whatever it says. The workflow stays green.` : 'After an error the workflow goes on and stays green. The next step gets no answer, only a field `error`.' });
+    }
+  }
+  return [...out.values()];
 }
 export const when = r => (r.refused ? 'refused today' : r.state === 'none' ? 'no model in the file' : r.date ? `${r.state === 'off' ? 'off since' : 'stops on'} ${day(r.date)}` : 'please check');

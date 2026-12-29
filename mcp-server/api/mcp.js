@@ -259,7 +259,7 @@ export async function call(name, args = {}) {
     if (typeof args.text !== 'string') throw new Error('Pass a model name or some code as text.');
     if (args.text.length > MAX) throw new Error('The text is over 4 MB.');
     const page = 'https://just-api.ai/gpt-4o-gpt-4-1-shutdown', r = openaiCheck(args.text), plain = t => t.replace(/`/g, ''), flow = n8nFix(args.text);
-    if (flow?.found.length) return { read_on: OPENAI_READ, source: OPENAI_SOURCE, nodes: flow.found.map(n => ({ name: n.name, model: n.was, state: n8nWhen(n), repaired: !!n.fixed, new_name_alone_fails: !!n.stops, changes: n.say.map(plain) })), repaired_workflow: flow.fixed.length ? flow.doc : undefined,
+    if (flow?.found.length) return { read_on: OPENAI_READ, source: OPENAI_SOURCE, nodes: flow.found.map(n => ({ name: n.name, model: n.was, state: n8nWhen(n), repaired: !!n.fixed, new_name_alone_fails: !!n.stops, changes: n.say.map(plain) })), steps_that_hide_errors: flow.quiet.length ? flow.quiet.map(q => ({ name: q.name, detail: plain(q.say) })) : undefined, repaired_workflow: flow.fixed.length ? flow.doc : undefined,
       next: 'Import the repaired copy into a new workflow and run it before you replace the old one. Extra Body needs n8n 2.34 or newer. Then compare the answers with those of the old model while it still answers.', page: 'https://just-api.ai/n8n-gpt-4o-shutdown' };
     if (!r.models.length && !r.unnamed.length && !r.behind.length) throw new Error('We found no OpenAI model in this text. Pass a name such as gpt-4.1-mini.');
     return { read_on: OPENAI_READ, source: OPENAI_SOURCE, model_count: r.models.length, models: r.models.slice(0, 100).map(m => ({ name: m.id, state: { off: 'switched off', soon: 'will be switched off', on: 'served' }[m.state], last_day: m.date, use: m.use || undefined, ...(m.page ? { detail: 'A new name alone is refused: OpenAI has no other model for /v1/audio/speech. For files use gpt-audio-1.5 over Chat Completions, for calls gpt-realtime-2.1-mini over the Realtime API. The page has code for both, an n8n workflow, and a bridge for programs that you cannot change.', page: m.page } : {}), lines: m.lines.slice(0, 50) })),
@@ -372,7 +372,7 @@ export async function answer(m, program = 'unknown', only) {
   if (unknown.length) return err(-32602, `The address asks for tools that do not exist: ${unknown.join(', ')}. We have ${tools.map(t => t.name).join(', ')}.`);
   if (m.method === 'initialize') return ok({
     protocolVersion: VERSIONS.includes(m.params?.protocolVersion) ? m.params.protocolVersion : VERSIONS[1],
-    capabilities: { tools: {} }, serverInfo: { name: 'just-api', title: 'Just API', version: '1.23.0' },
+    capabilities: { tools: {} }, serverInfo: { name: 'just-api', title: 'Just API', version: '1.24.0' },
     instructions: 'Free checks for agents that work through APIs. Documents are read in memory and not stored. To test a whole agent after a change of its prompt, tools or model, or on a cheaper model, there is a program that runs on your own machine, free for two tasks: https://just-api.ai/agent-regression-test . Limits, errors and examples: https://just-api.ai/mcp-server',
   });
   if (m.method === 'ping') return ok({});

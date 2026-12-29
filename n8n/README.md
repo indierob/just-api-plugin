@@ -1,0 +1,34 @@
+# n8n: find the workflows that stop when OpenAI switches a model off
+
+On 14 January 2027 OpenAI switches off GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini. GPT-5 mini, which n8n 2.5 to 3.5.4 takes when a workflow names no model, has been off since 11 December 2026 ([OpenAI's list](https://developers.openai.com/api/docs/deprecations)). A step that asks for such a model ends with:
+
+```
+The resource you are requesting could not be found
+
+The model `gpt-4o-mini` has been deprecated, learn more here:
+https://platform.openai.com/docs/deprecations
+```
+
+Or with no error at all: if its setting "On Error" is "Continue", the workflow stays green, a Text Classifier puts every item into its first category, and an agent hands on an empty answer.
+
+## Find them
+
+[n8n-find-old-models.json](n8n-find-old-models.json) is a workflow with three steps. It reads all workflows of your n8n and lists each step on a model that is off or soon will be, and the steps that hide the error. It changes nothing, and nothing leaves your n8n.
+
+1. Copy the content of the file, open a new workflow in n8n and press Ctrl+V.
+2. In n8n, go to Settings, n8n API, and create a key. The scopes `workflow:list` and `workflow:read` are enough.
+3. In the step "All workflows", create a credential with that key and the address of your n8n, for example `https://your-n8n.example.com/api/v1`.
+4. Run it and open the last step.
+
+Tried in n8n 1.123.112, 2.50.20 and 3.8.0. n8n Cloud has no API during the free trial.
+
+## Repair them
+
+A new model name alone is often refused: of 94 public templates on these models, 51 still fail after it. Paste a workflow on [just-api.ai/n8n-gpt-4o-shutdown](https://just-api.ai/n8n-gpt-4o-shutdown) and copy back one that runs with GPT-6 Luna. For a whole folder of exported workflows:
+
+```
+npm install -g https://just-api.ai/just-api.tgz
+just-api n8n workflows/
+```
+
+Free, and it runs on your machine. We are not connected with n8n or OpenAI. A mistake? hello@just-api.ai
