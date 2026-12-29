@@ -1,8 +1,9 @@
-# Checks just-api.ai from outside every half hour and keeps the results on the branch "status".
+# Checks just-api.ai from outside and keeps the results on the branch "status".
+# It asks for a check every half hour. GitHub starts some of them late, or not at all.
 # https://just-api.ai/status shows them.
 name: status
 on:
-  schedule: [{ cron: '7,37 * * * *' }]
+  schedule: [{ cron: '13,43 * * * *' }]
   workflow_dispatch:
   push: { branches: [main], paths: ['.github/**'] }
 permissions: { contents: write }
