@@ -37,7 +37,16 @@ just-api init agent.json
 just-api run
 ```
 
-You need one of the three addresses, not all. The prompt goes to `agent-prompt.txt` and the tools to `agent-tools.json`, where you can change them. Every task is a call up to one moment, as text, and the test compares what the agent then does with its tools. Speech, voices, interruptions and call transfers are not tested. `{{current_time}}` and `{{user_number}}` get a fixed value, and tools that only make sense in a real call, such as hanging up, are left out. `init` prints a line about each. Of a Retell conversation flow, an ElevenLabs workflow or tools stored apart from a Vapi assistant it reads nothing and tells you so. We built the reader from the public API documentation of the three platforms and tried it on files made after it, not on the account of a customer. If yours is not read correctly, write to hello@just-api.ai.
+You need one of the three addresses, not all. The prompt goes to `agent-prompt.txt` and the tools to `agent-tools.json`, where you can change them. Every task is a call up to one moment, as text, and the test compares what the agent then does with its tools. Speech, voices, interruptions and call transfers are not tested. `{{current_time}}` and `{{user_number}}` get a fixed value, and tools that only make sense in a real call, such as hanging up, are left out. `init` prints a line about each. A Retell conversation flow (`GET /get-conversation-flow/<id>`) and an ElevenLabs workflow become steps of one prompt, each with its conditions. The platform shows the model one node at a time, so a call can go differently there. Tools stored apart from the agent are named, with the address to get them from. We built the reader from the public API documentation of the three platforms and tried it on public example files, not on the account of a customer. If yours is not read correctly, write to hello@just-api.ai.
+
+When the agent changes on its platform, get it again and keep your calls:
+
+```
+just-api init agent.json --update
+just-api test
+```
+
+`--update` replaces the prompt and the tools and leaves `just-api.json` alone. It names tools that are gone or new.
 
 `run` stops starting new runs at $5 of Claude usage. Change that with `--max-cost`. Compare other models with `--large opus` or a full model ID. Add an effort level with a colon, as in `--small haiku:high`. Without one, Claude Code uses the model's default, which is `medium` for Haiku 5.5 and Sonnet 5.6. If `CLAUDE_CODE_EFFORT_LEVEL` is set on your machine, it overrides both. On Amazon Bedrock, Google Cloud, Microsoft Foundry and Claude Platform on AWS, `haiku` still means Haiku 4.5 (Claude Code documentation, 25 December 2026). Name the model in full there.
 

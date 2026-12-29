@@ -37,6 +37,8 @@ const HELP = `Just API ${VERSION}
                                     or a phone agent as Retell, Vapi or ElevenLabs return it
        --instructions <file>        your agent's own instructions (its system prompt)
        --about "<text>"             what your agent does, if you have no instructions at hand
+       --update                     the phone agent changed on its platform: take its new prompt and tools,
+                                    keep the calls. Then "just-api test" says what got worse
   just-api run [test.json]          run every task on both models and write the report
        --runs 5  --large sonnet  --small haiku  --max-cost 5  --parallel 6  --only "<task name>"
        add an effort level to a model with a colon: --small haiku:high
@@ -124,7 +126,7 @@ const argv = process.argv.slice(2), command = argv[0];
 // For `test`, 1 means that the agent got worse. So everything that keeps the test from running ends with 2.
 const fail = m => { console.error(m); process.exit(command === 'test' ? 2 : 1); };
 const flag = (name, otherwise) => { const i = argv.indexOf('--' + name); return i < 0 ? otherwise : argv[i + 1]; };
-const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && (!(all[i - 1] || '').startsWith('--') || /^--(json|docs|list|save|always|strict|lines|older|openrouter)$/.test(all[i - 1]))); // These take no value.
+const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && (!(all[i - 1] || '').startsWith('--') || /^--(json|docs|list|save|always|strict|lines|older|calendar|update|openrouter)$/.test(all[i - 1]))); // These take no value.
 
 async function read(where, base = process.cwd()) {
   let text;
@@ -484,10 +486,22 @@ const DRAFT = readFileSync(join(HERE, 'lib/draft.txt'), 'utf8').trim();
 
 async function cmdInit(where) {
   const out = abs(flag('out', 'just-api.json'));
-  if (existsSync(out)) fail(`${out} exists already. Rename it or pass --out <file>.`);
+  const again = argv.includes('--update');
+  if (existsSync(out) && !again) fail(`${out} exists already. Rename it or pass --out <file>. If the agent changed at Retell, Vapi or ElevenLabs and the test should stay, add --update.`);
   let doc = await read(where), instrFile = flag('instructions'), about = flag('about', '');
   const phone = voiceAgent(doc);
   if (phone?.stop) fail(phone.stop);
+  if (again) {
+    if (!phone) fail('--update takes an agent as Retell, Vapi or ElevenLabs return it.');
+    if (!existsSync(out)) fail(`There is no ${out} yet. Run just-api init without --update first.`);
+    const test = JSON.parse(readFileSync(out, 'utf8')), at = f => (isAbsolute(f) ? f : join(dirname(out), f));
+    if (typeof test.tools !== 'string' || !String(test.instructions).startsWith('@')) fail('--update needs a test in which "tools" names a file and "instructions" is "@<file>", as init writes it.');
+    const before = JSON.parse(readFileSync(at(test.tools), 'utf8')), had = (Array.isArray(before) ? before : before.tools).map(t => t.name), now = phone.tools.map(t => t.name);
+    const used = [...new Set((test.tasks || []).flatMap(t => (t.expected?.writes || []).map(w => w.call)))], gone = had.filter(n => !now.includes(n)), fresh = now.filter(n => !had.includes(n));
+    writeFileSync(at(test.tools), JSON.stringify({ tools: phone.tools }, null, 2) + '\n'); writeFileSync(at(test.instructions.slice(1)), phone.prompt + '\n');
+    console.log(`Took the prompt and ${now.length} tool${now.length === 1 ? '' : 's'} from the ${phone.from} agent. The calls, the data and the rules in ${out} stay as they were.\n${phone.notes.map(n => `- ${n}\n`).join('')}${gone.length ? `- No longer there: ${gone.join(', ')}.${gone.some(n => used.includes(n)) ? ` The test expects ${gone.filter(n => used.includes(n)).join(', ')}. Correct "expected" there.` : ''}\n` : ''}${fresh.length ? `- New: ${fresh.join(', ')}. Say in "rules" what ${fresh.length > 1 ? 'they do' : 'it does'}.\n` : ''}\nNext: just-api test`);
+    return;
+  }
   if (phone) {
     if (!phone.tools.length) fail(`This ${phone.from} agent has no tool that changes or looks up anything, so there is no outcome to compare.${phone.notes.map(n => `\n- ${n}`).join('')}`);
     const base = join(dirname(out), 'agent');
@@ -521,7 +535,7 @@ async function cmdInit(where) {
     try {
       const raw = String(res.result), t = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
       const own = instructions ? '@' + abs(instrFile) : t.instructions || about;
-      const file = { name: t.name, ...(isApi ? { api: /^https?:/.test(where) ? where : abs(where) } : { tools: /^https?:/.test(where) ? where : abs(where) }), calls: t.calls, ...(phone ? { can_ask: true } : typeof t.can_ask === 'boolean' && { can_ask: t.can_ask }), instructions: own.startsWith('@') ? '@' + relative(dirname(out), own.slice(1)) : own, data: t.data, rules: t.rules || {}, tasks: t.tasks };
+      const near = /^https?:/.test(where) ? where : relative(dirname(out), abs(where)), file = { name: t.name, ...(isApi ? { api: near } : { tools: near }), calls: t.calls, ...(phone ? { can_ask: true } : typeof t.can_ask === 'boolean' && { can_ask: t.can_ask }), instructions: own.startsWith('@') ? '@' + relative(dirname(out), own.slice(1)) : own, data: t.data, rules: t.rules || {}, tasks: t.tasks };
       const missing = (t.calls || []).filter(c => !ops.some(o => o.id === c));
       if (missing.length) throw new Error(`These calls do not exist: ${missing.join(', ')}`);
       link(file, operations(isApi ? trim(doc, t.calls) : source, file.rules));
