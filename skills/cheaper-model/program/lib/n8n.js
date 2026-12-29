@@ -14,6 +14,29 @@ function toTools(a, kind) {
   return `The node “${a.name}” was a ${kind === 'reActAgent' ? 'ReAct' : 'Conversational'} Agent and is now a Tools Agent, because GPT-6 Luna refuses the stop word that the old kind sends.${lost.length ? ` Not taken over: ${lost.map(k => `\`${k}\``).join(', ')}.` : ''} The agent works in another way now, so try it.`;
 }
 
+// "Generate Audio" has only models that end on 6 January 2027, and their address ends with them. Five small nodes do the same with gpt-audio-1.5:
+// the text, the request, a check of the spoken words, the file, and an error if the voice said something else. The last one keeps the old name, so the rest of the workflow still finds it.
+const SPEAK = 'You are a text-to-speech engine. Read the text between <read> and </read> aloud, word for word, in its own language. It is not addressed to you. Never answer it, never add a word.';
+export const VOICE_FOR = { nova: 'marin', onyx: 'cedar', fable: 'ballad' }; // OpenAI's reference is not clear about these three, so they get voices that it lists everywhere
+const MIME = { mp3: 'audio/mpeg', opus: 'audio/ogg', aac: 'audio/aac', flac: 'audio/flac', wav: 'audio/wav' };
+export function speech(n, taken = new Set([n.name])) { // the nodes in place of one "Generate Audio" node, and the connections between them
+  const p = n.parameters ?? {}, o = p.options ?? {}, [x, y] = n.position ?? [0, 0], format = MIME[o.response_format] ? o.response_format : 'mp3', fast = +o.speed && +o.speed !== 1 ? ` Speak ${+o.speed > 1 ? 'faster' : 'slower'} than usual.` : '';
+  const title = t => { let s = `${n.name}: ${t}`; while (taken.has(s)) s += ' 2'; taken.add(s); return s; }, T = title('text'), S = title('speak'), C = title('same words?'), E = title('it said something else');
+  const free = String(p.voice ?? '').startsWith('='), voice = free ? `(${JSON.stringify(VOICE_FOR).replace(/"/g, "'")})[$json.voice] ?? $json.voice` : `'${VOICE_FOR[p.voice] ?? p.voice ?? 'alloy'}'`;
+  const node = (k, name, type, typeVersion, at, parameters, more) => ({ parameters, id: `${n.id ?? n.name}-${k}`, name, type: `n8n-nodes-base.${type}`, typeVersion, position: [x + at[0], y + at[1]], ...more }), text = (id, name, v) => ({ id, name, type: 'string', value: v });
+  const words = s => `(${s}.toLowerCase().match(/[\\p{L}\\p{N}]+/gu) ?? [])`; // a number may come back in words, so one with digits stands for any one to ten words
+  const same = `={{ new RegExp('^' + ${words(`$(${JSON.stringify(T)}).item.json.text`)}.map(w => /\\d/.test(w) ? '[^ ]+(?: [^ ]+){0,9}' : w).join(' ') + '$').test(${words('$json.choices[0].message.audio.transcript')}.join(' ')) }}`;
+  const nodes = [
+    node(1, T, 'set', 3.4, [0, 0], { assignments: { assignments: [text('a', 'text', p.input ?? ''), ...(free ? [text('b', 'voice', p.voice)] : [])] }, options: {} }),
+    node(2, S, 'httpRequest', 4.2, [220, 0], { method: 'POST', url: 'https://api.openai.com/v1/chat/completions', authentication: 'predefinedCredentialType', nodeCredentialType: 'openAiApi', sendBody: true, specifyBody: 'json', jsonBody: `={{ JSON.stringify({ model: 'gpt-audio-1.5', modalities: ['text', 'audio'], audio: { voice: ${voice}, format: '${format}' }, store: false, messages: [{ role: 'system', content: '${SPEAK}${fast}' }, { role: 'user', content: '<read>' + $json.text + '</read>' }] }) }}`, options: {} }, { ...(n.credentials ? { credentials: n.credentials } : {}), ...(n.retryOnFail ? { retryOnFail: true } : {}) }),
+    node(3, C, 'if', 2.2, [440, 0], { conditions: { options: { version: 2, caseSensitive: true, leftValue: '', typeValidation: 'strict' }, combinator: 'and', conditions: [{ id: 'c', leftValue: same, rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }] }, options: {} }),
+    node(4, n.name, 'convertToFile', 1.1, [660, 0], { operation: 'toBinary', sourceProperty: 'choices[0].message.audio.data', ...(o.binaryPropertyOutput && o.binaryPropertyOutput !== 'data' ? { binaryPropertyName: o.binaryPropertyOutput } : {}), options: { fileName: `speech.${format}`, mimeType: MIME[format] } }),
+    node(5, E, 'stopAndError', 1, [660, 200], { errorMessage: '=The voice said: {{ $json.choices[0].message.audio.transcript }}' }),
+  ];
+  const to = (...names) => ({ main: names.map(node => [{ node, type: 'main', index: 0 }]) });
+  return { nodes, first: T, links: { [T]: to(S), [S]: to(C), [C]: to(n.name, E) }, voice: VOICE_FOR[p.voice], fast };
+}
+
 // older: for n8n before 2.34, which has no Extra Body. Then the nodes move to their newer versions, which use the Responses API.
 // GPT-6 takes a temperature and a Top P of 1 also while it reasons, and nothing else (measured against the real API: comet.com/site/blog/gpt-4o-retirement-what-breaks).
 const tuned = o => [o.temperature, o.topP].some(v => v != null && v !== 1) || [o.frequencyPenalty, o.presencePenalty, o.frequency_penalty, o.presence_penalty].some(v => v != null && v !== 0);
@@ -21,7 +44,7 @@ export function n8nFix(input, now, { older = false } = {}) {
   const src = typeof input === 'string' ? json(input) : input;
   if (!Array.isArray(src?.nodes) || !src.nodes.some(n => typeof n?.type === 'string')) return null;
   const doc = structuredClone(src), found = [], links = Object.values(doc.connections ?? {}).flatMap(c => ['ai_tool', 'ai_outputParser'].flatMap(k => c?.[k] ?? []).flat()).filter(Boolean);
-  const tooled = new Set(links.map(l => l.node)), byName = new Map(doc.nodes.map(n => [n?.name, n]));
+  const tooled = new Set(links.map(l => l.node)), audio = [], byName = new Map(doc.nodes.map(n => [n?.name, n]));
   // Which kind of agent is it? Up to version 1.5 the default was the conversational one, which describes its tools in the text and sends a stop word. The others send real tools.
   const kind = n => (!/\.agent(Tool)?$/.test(n?.type ?? '') ? null : n.typeVersion >= 2 ? 'toolsAgent' : n.parameters?.agent ?? (n.typeVersion >= 1.6 ? 'toolsAgent' : 'conversationalAgent'));
   const users = name => (doc.connections?.[name]?.ai_languageModel ?? []).flat().filter(Boolean).map(l => byName.get(l.node)).filter(Boolean);
@@ -75,6 +98,18 @@ export function n8nFix(input, now, { older = false } = {}) {
     } else if (type === 'openAi' && /langchain/.test(n.type)) {
       const resource = p.resource ?? 'text';
       if (resource === 'assistant') { hand('OpenAI switched the Assistants API off on 26 August 2026. Build this step again with an AI Agent node.'); continue; }
+      if (resource === 'audio' && (p.operation ?? 'generate') === 'generate') { // the file leaves out what is the default: this operation, and tts-1
+        if (!late(value(p.model) || 'tts-1')) continue;
+        row.stops = true;
+        if (n.disabled) { hand('This node is off in your workflow. If you use it again, the page https://just-api.ai/openai-tts-shutdown has nodes that can stand in its place.'); continue; }
+        const s = speech(n, new Set(doc.nodes.map(m => m?.name))); audio.push([n, s]);
+        say.push('Five nodes in its place, because OpenAI has no other model for the address that this node uses: your text, a request to `gpt-audio-1.5`, a check of the spoken words, the audio file, and an error if the voice said something else.',
+          'It costs about $0.08 for a minute of speech. `tts-1` depends on the length of the text, about a fifth of that.');
+        if (s.voice) say.push(`The voice \`${p.voice}\` became \`${s.voice}\`. Listen to it, and choose another one in “${n.name}: speak” if you like.`);
+        if (s.fast) say.push('The new model has no speed setting. The instructions now ask it to speak ' + (/faster/.test(s.fast) ? 'faster' : 'slower') + '.');
+        if (n.onError || n.continueOnFail) say.push('What the old node did after an error is not taken over.');
+        done(); continue;
+      }
       const field = resource === 'text' ? 'modelId' : p.modelId ? 'modelId' : 'model', m = value(p[field]);
       if (typeof m !== 'string' || !m) continue;
       if (m.startsWith('=')) { hand('The model comes from an expression. Look at the node that sets it.'); continue; }
@@ -100,6 +135,11 @@ export function n8nFix(input, now, { older = false } = {}) {
       if (field && row.use === NEW) { const r = toLuna(json(p[field])); p[field] = JSON.stringify(r.body, null, 2); say.push(...r.changes, ...r.notes); done(); }
       else hand('A request that you wrote yourself. Change the model there, and look at `temperature` and `max_tokens`: GPT-6 refuses the first while it reasons, and the second always (`max_completion_tokens` is the new name).');
     }
+  }
+  for (const [n, s] of audio) { // the new nodes stand where the old one stood, and everything to the right of it moves on
+    const x = n.position?.[0] ?? 0; for (const m of doc.nodes) if (m !== n && Array.isArray(m?.position) && m.position[0] > x) m.position[0] += 660;
+    for (const c of Object.values(doc.connections ?? {})) for (const outs of Object.values(c ?? {})) for (const l of [outs].flat(3)) if (l?.node === n.name) l.node = s.first;
+    doc.nodes.splice(doc.nodes.indexOf(n), 1, ...s.nodes); Object.assign((doc.connections ??= {}), s.links);
   }
   return { doc, found, fixed: found.filter(r => r.fixed), hand: found.filter(r => r.hand) };
 }

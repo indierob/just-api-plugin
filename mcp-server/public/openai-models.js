@@ -45,12 +45,14 @@ const SERVED = new Set('gpt-6.3-astra gpt-6.2-astra gpt-6-astra gpt-6.2-sol gpt-
 
 export const baseOf = id => { const s = String(id ?? '').replace(/^.*[/]/, '').replace(/^ft:([^:]+):.*$/, '$1'); return END.has(s) || SERVED.has(s) ? s : s.replace(/-\d{4}-\d{2}-\d{2}$/, '').replace(/-0613$/, ''); };
 export const day = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-// { id, name, state: 'off' | 'soon' | 'on' | 'unknown', date, use, say }
+// The old voices ended together with their address, so a new name alone is refused there.
+export const VOICE = /^(tts-1|tts-1-hd|gpt-4o-mini-tts)$/, VOICES = 'https://just-api.ai/openai-tts-shutdown';
+// { id, name, state: 'off' | 'soon' | 'on' | 'unknown', date, use, say, page }
 export function openaiStatus(id, now = Date.now()) {
   const name = baseOf(id), e = END.get(name);
   if (!e) return SERVED.has(name) ? { id, name, state: 'on', say: 'Served, with no end date yet.' } : { id, name, state: 'unknown', say: `Not in our list of ${READ}.` };
   const off = Date.parse(e.date) <= now;
-  return { id, name, state: off ? 'off' : 'soon', date: e.date, use: after(e.use), say: `OpenAI ${off ? 'switched' : 'switches'} it off on ${day(e.date)}.` };
+  return { id, name, state: off ? 'off' : 'soon', date: e.date, use: after(e.use), say: `OpenAI ${off ? 'switched' : 'switches'} it off on ${day(e.date)}.${VOICE.test(name) ? ' No model is left for /v1/audio/speech, so a new name there is refused.' : ''}`, ...(VOICE.test(name) ? { page: VOICES } : {}) };
 }
 
 // o1 and o3 are common names in code, so they count only in quotes.
@@ -100,6 +102,10 @@ const PICKS = [
   { by: 'LlamaIndex', call: 'as_query_engine()', model: 'gpt-3.5-turbo', when: /from llama_index/, not: /\bllm\b/i, re: /\.as_(?:query|chat)_engine\s*\(/g, maybe: true }, // Settings.llm can be set in another file
   { by: 'LiveKit Agents', call: 'openai.LLM()', model: 'gpt-4.1', when: /livekit/, re: /(?<!\w)openai\.LLM\s*\(/g },
   { by: 'Pipecat', call: 'OpenAILLMService()', model: 'gpt-4.1', when: /pipecat/, re: /\bOpenAILLMService\s*\(/g },
+  { by: 'LiveKit Agents', call: 'openai.TTS()', model: 'gpt-4o-mini-tts', when: /livekit/, re: /(?<!\w|new\s+)openai\.TTS\s*\(/g },
+  { by: 'LiveKit Agents for Node', call: 'new openai.TTS()', model: 'tts-1', when: /livekit/, re: /\bnew\s+openai\.TTS\s*\(/g },
+  { by: 'Pipecat', call: 'OpenAITTSService()', model: 'gpt-4o-mini-tts', when: /pipecat/, re: /\bOpenAITTSService\s*\(/g },
+  { by: 'VideoSDK Agents', call: 'OpenAITTS()', model: 'gpt-4o-mini-tts', when: /videosdk/, re: /\bOpenAITTS\s*\(/g },
 ];
 function inside(src, i) { // the text between the bracket at i and its partner
   let deep = 0, q = '';

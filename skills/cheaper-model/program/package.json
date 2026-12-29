@@ -1,6 +1,6 @@
 {
   "name": "just-api",
-  "version": "1.46.0",
+  "version": "1.47.0",
   "description": "Tests your AI agent after each change, on a copy of your API, and finds out which of its tasks a cheaper Claude model can do, which of your past commits it could have made, and which of your past bugs it would have seen in a review",
   "type": "module",
   "bin": { "just-api": "just-api.mjs" },

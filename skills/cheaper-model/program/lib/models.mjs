@@ -17,7 +17,7 @@ export function modelsOf(dir, { docs = false } = {}) { // [{ id, state, …, pla
     if (text.includes('\0')) continue;
     files++; const rows = text.split('\n');
     if (/\bSettings\.llm\s*=/.test(text)) chosen = true; // LlamaIndex: one line in one file sets the model for all
-    for (const u of unnamed(text)) for (const line of u.lines) if (!/just-api: ok/.test(rows[line - 1])) { const k = u.by + u.call; if (!quiet.has(k)) quiet.set(k, { by: u.by, call: u.call, model: u.model, state: u.state, date: u.date, ...(u.maybe ? { maybe: true } : {}), places: [] }); quiet.get(k).places.push({ file, line }); }
+    for (const u of unnamed(text)) for (const line of u.lines) if (!/just-api: ok/.test(rows[line - 1])) { const k = u.by + u.call; if (!quiet.has(k)) quiet.set(k, { by: u.by, call: u.call, model: u.model, state: u.state, date: u.date, ...(u.page ? { page: u.page } : {}), ...(u.maybe ? { maybe: true } : {}), places: [] }); quiet.get(k).places.push({ file, line }); }
     if (!/claude-|gpt-|dall-e|whisper-1|tts-1|\bo[134]\b/.test(text)) continue;
     for (const m of [...modelsIn(text), ...openaiIn(text)]) for (const line of m.lines) if (!/just-api: ok/.test(rows[line - 1])) { if (!by.has(m.id)) by.set(m.id, []); by.get(m.id).push({ file, line }); }
   }
@@ -73,11 +73,11 @@ export function models({ dir = '.', days, json, docs, fail, log = console.log })
   if (json) return log(JSON.stringify(r, null, 2));
   if (!r.models.length && !quiet.length) return log(`Read ${r.files} files in ${root}. None of them names a Claude or OpenAI model.`);
   if (quiet.length) log('\nNo model named, so the library picks one');
-  for (const u of quiet) log(`  ${u.by}, ${u.call}\n      ${u.maybe ? 'If no model is set elsewhere, it' : 'It'} asks for ${u.model}, ${u.state === 'off' ? 'off since' : 'which stops on'} ${day(u.date)}. Name a model there, for example gpt-6-luna.\n      ${u.places.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', ')}${u.places.length > 3 ? ` and ${u.places.length - 3} more` : ''}`);
+  for (const u of quiet) log(`  ${u.by}, ${u.call}\n      ${u.maybe ? 'If no model is set elsewhere, it' : 'It'} asks for ${u.model}, ${u.state === 'off' ? 'off since' : 'which stops on'} ${day(u.date)}. ${u.page ? `A new name alone is refused: ${u.page}` : 'Name a model there, for example gpt-6-luna.'}\n      ${u.places.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', ')}${u.places.length > 3 ? ` and ${u.places.length - 3} more` : ''}`);
   let was; for (const m of r.models) {
     if (m.state !== was) log(`\n${HEAD[was = m.state]}`);
     const at = m.places.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', '), more = m.places.length - 3;
-    log(`  ${m.id}${m.state === 'on' && m.place !== 'gateway' ? '' : `\n      ${m.say.replace(/`/g, '')}${m.use && (m.state === 'off' || m.state === 'soon') ? ` Use ${m.use}.` : ''}`}\n      ${at}${more > 0 ? ` and ${more} more` : ''}`);
+    log(`  ${m.id}${m.state === 'on' && m.place !== 'gateway' ? '' : `\n      ${m.say.replace(/`/g, '')}${m.use && (m.state === 'off' || m.state === 'soon') ? ` Use ${m.use}${m.page ? `, in another way: ${m.page}` : '.'}` : ''}`}\n      ${at}${more > 0 ? ` and ${more} more` : ''}`);
   }
   log(`\nRead ${r.files} files. Dates from ${READ}. For Claude on each platform: https://just-api.ai/claude-model-not-found
 For OpenAI, where Azure and gateways can have other dates: https://just-api.ai/gpt-4o-gpt-4-1-shutdown
