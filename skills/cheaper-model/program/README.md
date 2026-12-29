@@ -246,6 +246,8 @@ It lists every Claude and OpenAI model in the files of the current folder, or of
 
 It also finds calls that name no model, because then the library picks one: `ChatOpenAI()` of LangChain and `OpenAI()` of LlamaIndex still ask for gpt-3.5-turbo, which has been off since 23 October 2026, and `openai.LLM()` of LiveKit Agents and `OpenAILLMService()` of Pipecat ask for gpt-4.1, which stops on 14 January 2027. Read from the requests of the releases of 28 December 2026.
 
+And it finds places that look at the model's name and know GPT-5 but not GPT-6, such as `model.startsWith("gpt-5")` or `/^(o\d|gpt-5)/`. There `gpt-6-luna` gets what GPT-4o took, for example `max_tokens`, and the API refuses it. The command prints the line that knows both. More on https://just-api.ai/gpt-6-reasoning-model-check
+
 `--days 60` ends with exit code 1 if a model is switched off or will be within 60 days, so an automatic check can stop there. A line with the comment `just-api: ok` is left out. `--json` prints the list as data. `--docs` reads your Markdown files (`.md`, `.mdx`, `.rst`) too: an example in a manual that names a switched-off model fails for everybody who copies it.
 
 **With OpenRouter:** `just-api models --openrouter` compares the names in your files, such as `openai/gpt-4.1-mini`, with OpenRouter's public list. It shows which are no longer there, which have an end date, and what could take their place. `--days 30` ends with exit code 1 here too. It loads the list from openrouter.ai and asks there for names that are not on it. Nothing else of your files is sent.

@@ -1,5 +1,7 @@
 // Which OpenAI models are switched off, when, and what a request to the next model needs. Runs in the browser and on a server.
 // All dates and replacements: https://developers.openai.com/api/docs/deprecations . Azure and gateways can have other dates.
+import { behind, NAMES, nameTests } from './name-check.js';
+export { behind, NAMES };
 export const READ = '28 December 2026', SOURCE = 'https://developers.openai.com/api/docs/deprecations';
 
 // [date, the replacement in OpenAI's list, names]. A name stands for its dated versions too, unless one of them has its own line.
@@ -60,11 +62,12 @@ const NAME = /(?<![\w.-])(?:gpt-[a-z0-9][\w.-]*|chatgpt-[\w.-]+|o[134]-(?:mini|p
 // 'o1' in quotes is often an order or an object. It counts as a model where the line or the file speaks of one.
 const about = (src, i) => src.trim().length < 40 || /openai|\bgpt-\d/i.test(src) || /model|llm|engine/i.test(src.slice(src.lastIndexOf('\n', i) + 1, (src.indexOf('\n', i) + 1 || src.length + 1) - 1));
 export function openaiIn(text, now) { // every OpenAI model of our list that a text names, once, with its lines
-  const src = String(text ?? ''), by = new Map(); let line = 1, at = 0;
+  const src = String(text ?? ''), by = new Map(), tests = nameTests(src); let line = 1, at = 0;
   for (const m of src.matchAll(NAME)) {
     for (; at < m.index; at++) if (src[at] === '\n') line++;
     const k = m[0].replace(/[.-]+$/, ''); if (openaiStatus(k).state === 'unknown') continue;
     if (/^o[13]$/.test(k) && !about(src, m.index)) continue;
+    if (/^(gpt-5|o[13])$/.test(k) && tests.has(line)) continue;
     if (!by.has(k)) by.set(k, []); const l = by.get(k); if (l.at(-1) !== line) l.push(line);
   }
   const rank = { off: 0, soon: 1, on: 2 };
@@ -154,12 +157,13 @@ export function guarded(text, lines) { // those of the lines that belong to such
   return lines.filter(n => rows.slice(Math.max(0, n - 6), n + 5).some(l => near.some(re => re.test(l))));
 }
 export function openaiCheck(text, now) {
-  const src = String(text ?? ''), models = openaiIn(src, now), late = models.filter(m => m.state !== 'on'), out = { models, late, look: [], unnamed: unnamed(src, now) };
+  const src = String(text ?? ''), models = openaiIn(src, now), late = models.filter(m => m.state !== 'on'), out = { models, late, look: [], unnamed: unnamed(src, now), behind: behind(src) };
   let j; try { j = JSON.parse(src); } catch {}
   if (j && typeof j.model === 'string' && (Array.isArray(j.messages) || 'input' in j)) { const r = toCurrent(j, now); if (r) out.request = r; return out; }
   const nodes = (Array.isArray(j) ? j : j?.nodes)?.filter?.(n => n?.type && openaiIn(JSON.stringify(n.parameters ?? {}), now).some(m => m.state !== 'on'));
   if (nodes?.length) { // From version 1.3 of n8n's OpenAI node on, the Responses API is on unless the node says otherwise.
     out.nodes = nodes.map(n => ({ name: n.name, model: openaiIn(JSON.stringify(n.parameters), now).filter(m => m.state !== 'on').map(m => m.id).join(', '), chat: /lmChatOpenAi$/.test(n.type) && (!(n.typeVersion >= 1.3) || n.parameters?.responsesApiEnabled === false) })); return out; }
+  if (out.behind.length) out.look.push({ lines: out.behind.map(b => b.line), say: `This looks at the model’s name, and knows GPT-5 but not GPT-6. GPT-6 Luna then gets what an old model gets, such as \`max_tokens\`, and the API refuses it.${out.behind[0].fix ? ` With GPT-6: \`${out.behind[0].fix.slice(0, 200)}\`` : ''}${out.behind.some(b => b.minimal) ? ' Send the effort `none` in place of `minimal` there.' : ''}`, page: NAMES });
   if (!late.length && !out.unnamed.length) return out;
   const guards = guarded(src, late.flatMap(m => m.lines)); if (guards.length) out.look.push({ lines: guards.sort((a, b) => a - b), say: 'This model decides in a guardrail. When it is off, such a check can let every question through without an error.', page: GUARDS });
   const chat = /chat\.completions|chat\/completions/.test(src), lines = re => src.split('\n').flatMap((l, i) => (re.test(l) ? [i + 1] : [])).slice(0, 5);

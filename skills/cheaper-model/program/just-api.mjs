@@ -75,6 +75,7 @@ const HELP = `Just API ${VERSION}
        --limit    you reached your session or weekly limit: which work filled that window
   just-api models [folder]          every Claude and OpenAI model your project names, and until when it is served. Claude on
                                     Amazon Bedrock, Google Cloud and Microsoft Foundry too. Changes nothing, calls no model.
+                                    Also: code that looks at the model's name and knows GPT-5 but not GPT-6
        --days 60  ends with exit code 1 if one is switched off or will be within 60 days  --json
        --docs     reads Markdown files too, because people copy your examples
        --openrouter  the names of OpenRouter, compared with its public list: gone, going, and what could take their place
