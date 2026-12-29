@@ -4,7 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { filesOf, readable, SKIP } from './migrate.mjs';
 import { modelsIn, READ, statusOf } from './status.js';
-import { day, openaiIn, openaiStatus, unnamed } from './openai-models.js';
+import { day, GUARDS, guarded, openaiIn, openaiStatus, unnamed } from './openai-models.js';
 import { LIST, ONE, routerCheck } from './openrouter.js';
 
 const TESTS = /(^|\/)(__tests__|tests?|spec|fixtures|docs|examples?)\/|[._](test|spec)\.|\.(mdx?|rst)$/i; // These come last in the list of places.
@@ -19,7 +19,7 @@ export function modelsOf(dir, { docs = false } = {}) { // [{ id, state, …, pla
     if (/\bSettings\.llm\s*=/.test(text)) chosen = true; // LlamaIndex: one line in one file sets the model for all
     for (const u of unnamed(text)) for (const line of u.lines) if (!/just-api: ok/.test(rows[line - 1])) { const k = u.by + u.call; if (!quiet.has(k)) quiet.set(k, { by: u.by, call: u.call, model: u.model, state: u.state, date: u.date, ...(u.page ? { page: u.page } : {}), ...(u.maybe ? { maybe: true } : {}), places: [] }); quiet.get(k).places.push({ file, line }); }
     if (!/claude-|gpt-|dall-e|whisper-1|tts-1|\bo[134]\b/.test(text)) continue;
-    for (const m of [...modelsIn(text), ...openaiIn(text)]) for (const line of m.lines) if (!/just-api: ok/.test(rows[line - 1])) { if (!by.has(m.id)) by.set(m.id, []); by.get(m.id).push({ file, line }); }
+    for (const m of [...modelsIn(text), ...openaiIn(text)]) { const guards = m.state === 'off' || m.state === 'soon' ? guarded(text, m.lines) : []; for (const line of m.lines) if (!/just-api: ok/.test(rows[line - 1])) { if (!by.has(m.id)) by.set(m.id, []); by.get(m.id).push({ file, line, ...(guards.includes(line) && { guardrail: true }) }); } }
   }
   const unsaid = [...quiet.values()].filter(u => !u.maybe || !chosen);
   const rank = { off: 0, wrong: 1, soon: 2, unknown: 3, on: 4 }, test = p => TESTS.test(p.file);
@@ -78,6 +78,7 @@ export function models({ dir = '.', days, json, docs, fail, log = console.log })
     if (m.state !== was) log(`\n${HEAD[was = m.state]}`);
     const at = m.places.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', '), more = m.places.length - 3;
     log(`  ${m.id}${m.state === 'on' && m.place !== 'gateway' ? '' : `\n      ${m.say.replace(/`/g, '')}${m.use && (m.state === 'off' || m.state === 'soon') ? ` Use ${m.use}${m.page ? `, in another way: ${m.page}` : '.'}` : ''}`}\n      ${at}${more > 0 ? ` and ${more} more` : ''}`);
+    const g = m.places.filter(p => p.guardrail); if (g.length) log(`      A guardrail asks this model in ${g.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', ')}. When it is off, such a check\n      can let every question through without an error: ${GUARDS}`);
   }
   log(`\nRead ${r.files} files. Dates from ${READ}. For Claude on each platform: https://just-api.ai/claude-model-not-found
 For OpenAI, where Azure and gateways can have other dates: https://just-api.ai/gpt-4o-gpt-4-1-shutdown

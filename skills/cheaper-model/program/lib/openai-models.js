@@ -146,6 +146,13 @@ export function toCurrent(request, now) {
 }
 
 // Code, an n8n workflow or a request body: which models end when, what else to look at, and the corrected request where there is one.
+// A check in front of an agent that asks one of these models. OpenAI Guardrails for Python and Mastra let the question pass, by default, when the check cannot run.
+export const GUARDS = 'https://just-api.ai/guardrails-gpt-4-1-mini-shutdown';
+export function guarded(text, lines) { // those of the lines that belong to such a check: its other settings are at most five lines away
+  const s = String(text ?? ''), near = [/guardrail/i.test(s) && /\bconfidence_threshold\b/, /mastra/i.test(s) && /\b(ModerationProcessor|PromptInjectionDetector|PIIDetector|LanguageDetector)\s*\(/].filter(Boolean);
+  if (!near.length) return []; const rows = s.split('\n');
+  return lines.filter(n => rows.slice(Math.max(0, n - 6), n + 5).some(l => near.some(re => re.test(l))));
+}
 export function openaiCheck(text, now) {
   const src = String(text ?? ''), models = openaiIn(src, now), late = models.filter(m => m.state !== 'on'), out = { models, late, look: [], unnamed: unnamed(src, now) };
   let j; try { j = JSON.parse(src); } catch {}
@@ -154,6 +161,7 @@ export function openaiCheck(text, now) {
   if (nodes?.length) { // From version 1.3 of n8n's OpenAI node on, the Responses API is on unless the node says otherwise.
     out.nodes = nodes.map(n => ({ name: n.name, model: openaiIn(JSON.stringify(n.parameters), now).filter(m => m.state !== 'on').map(m => m.id).join(', '), chat: /lmChatOpenAi$/.test(n.type) && (!(n.typeVersion >= 1.3) || n.parameters?.responsesApiEnabled === false) })); return out; }
   if (!late.length && !out.unnamed.length) return out;
+  const guards = guarded(src, late.flatMap(m => m.lines)); if (guards.length) out.look.push({ lines: guards.sort((a, b) => a - b), say: 'This model decides in a guardrail. When it is off, such a check can let every question through without an error.', page: GUARDS });
   const chat = /chat\.completions|chat\/completions/.test(src), lines = re => src.split('\n').flatMap((l, i) => (re.test(l) ? [i + 1] : [])).slice(0, 5);
   const add = (re, say) => { const l = lines(re); if (l.length) out.look.push({ lines: l, say }); };
   add(/\bmax_?tokens\b/i, 'Chat Completions calls the limit `max_completion_tokens` now. The Responses API calls it `max_output_tokens`.');

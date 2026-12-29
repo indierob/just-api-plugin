@@ -266,7 +266,7 @@ export async function call(name, args = {}) {
       no_model_named: r.unnamed.length ? r.unnamed.map(u => ({ library: u.by, call: u.call, asks_for: u.model, state: u.state === 'off' ? 'switched off' : 'will be switched off', last_day: u.date, lines: u.lines.slice(0, 50), detail: `${u.maybe ? 'If no model is set in another file, the' : 'The'} library picks this model. ${u.page ? `Another name alone is refused: ${u.page}` : 'Name one in the call, for example gpt-6-luna.'}` })) : undefined,
       request: r.request && { body: r.request.body, changes: r.request.changes.map(plain), notes: r.request.notes.length ? r.request.notes.map(plain) : undefined },
       n8n_nodes: r.nodes?.slice(0, 100).map(n => ({ name: n.name, model: n.model, detail: n.chat ? 'Uses Chat Completions. With tools and gpt-6-luna, add the option Extra Body with {"reasoning_effort": "none"}, or put in a new OpenAI Chat Model node.' : undefined })),
-      look_at: r.look.length ? r.look.map(l => ({ lines: l.lines, detail: plain(l.say) })) : undefined,
+      look_at: r.look.length ? r.look.map(l => ({ lines: l.lines, detail: plain(l.say), page: l.page })) : undefined,
       next: r.late.length || r.unnamed.length ? 'An answer without an error can still be a wrong one. Save what the agent does on the old model while it still answers, and compare afterwards. The page says how.' : undefined, page };
   }
   if (name === 'fix_output_schema') {
@@ -371,7 +371,7 @@ export async function answer(m, program = 'unknown', only) {
   if (unknown.length) return err(-32602, `The address asks for tools that do not exist: ${unknown.join(', ')}. We have ${tools.map(t => t.name).join(', ')}.`);
   if (m.method === 'initialize') return ok({
     protocolVersion: VERSIONS.includes(m.params?.protocolVersion) ? m.params.protocolVersion : VERSIONS[1],
-    capabilities: { tools: {} }, serverInfo: { name: 'just-api', title: 'Just API', version: '1.21.0' },
+    capabilities: { tools: {} }, serverInfo: { name: 'just-api', title: 'Just API', version: '1.22.0' },
     instructions: 'Free checks for agents that work through APIs. Documents are read in memory and not stored. To test a whole agent after a change of its prompt, tools or model, or on a cheaper model, there is a program that runs on your own machine, free for two tasks: https://just-api.ai/agent-regression-test . Limits, errors and examples: https://just-api.ai/mcp-server',
   });
   if (m.method === 'ping') return ok({});
