@@ -11,7 +11,7 @@ const VERBS = {
   create: ['create', 'add', 'send', 'issue', 'new', 'open', 'book', 'schedule', 'log', 'post', 'submit'],
   update: ['update', 'edit', 'change', 'set', 'modify', 'rename', 'patch'], delete: ['delete', 'remove'],
 };
-const PAGE = /^(page|page_?number|p)$/, SIZE = /^(limit|per_?page|page_?size|size|count|max_?results|top|take)$/, SKIP = /^(offset|skip|start|start_?index)$/, CURSOR = /^(cursor|after|starting_after|page_?token|next_?token)$/, SEARCH = /^(q|query|search|text|keyword|term)$/, SORT = /^(sort|sort_?by|sort_?order|order|order_?by|direction|fields|include|expand)$/;
+const PAGE = /^(page|page_?number|p)$/, SIZE = /^(limit|per_?page|page_?size|size|count|max_?results|top|take)$/, SKIP = /^(offset|skip|start|start_?index)$/, CURSOR = /^(cursor|after|starting_after|page_?token|next_?token)$/, SEARCH = /^(q|query|search|text|keywords?|term|search_?(term|text|query|string|phrase|words?))$/, PART = /^(.+)_(contains|like|includes)$|^contains_(.+)$/, SORT = /^(sort|sort_?by|sort_?order|order|order_?by|direction|fields|include|expand)$/;
 
 // ---------- schemas ----------
 
@@ -190,7 +190,7 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
   for (const [k, v] of Object.entries(data)) db[snake(k)] = clone(v);
   const table = name => (db[snake(name)] ??= []);
   const idOf = row => row.id ?? row[Object.keys(row).find(k => /_?id$/i.test(k))];
-  const newId = c => { const like = String(idOf(table(c)[0] || {}) ?? ''), pre = like.match(/^[A-Za-z]+[_-]?/)?.[0] ?? c.slice(0, 3) + '_'; return pre + (90000 + table(c).length + 1); };
+  const newId = c => { const first = idOf(table(c)[0] || {}), like = String(first ?? ''), next = 90000 + table(c).length + 1; if (/^\d+$/.test(like)) return typeof first === 'number' ? next : String(next); const pre = like.match(/^[A-Za-z]+[_-]?/)?.[0] ?? c.slice(0, 3) + '_'; return pre + next; };
 
   // How many rows one answer holds: what the document says about its size parameter, else the "page" rule.
   function sizes(op) {
@@ -238,6 +238,9 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
     for (const [name, v] of sizeFirst) {
       if (v === undefined || v === '') continue;
       const s = snake(name), field = op.match?.[name] || fieldFor(sample, name);
+      // titleContains, name_like: part of one field, not the whole value.
+      const [, before, , behind] = s.match(PART) || [], within = !op.match?.[name] && !field && (before || behind) && fieldFor(sample, before || behind);
+      if (within) { const low = String(v).replace(/^%|%$/g, '').toLowerCase(); rows = rows.filter(r => String(r[within] ?? '').toLowerCase().includes(low)); continue; }
       const range = !(PAGE.test(s) || SIZE.test(s) || SKIP.test(s) || CURSOR.test(s)) && !op.match?.[name] && rangeOf(sample, name);
       if (range) rows = rows.filter(r => (range.overlap ? inWindow : inRange)(r[range.field], v, range.low));
       else if (field && !(PAGE.test(s) || SIZE.test(s) || SKIP.test(s))) {
