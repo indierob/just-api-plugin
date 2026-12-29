@@ -13,12 +13,12 @@ Or with no error at all: if its setting "On Error" is "Continue", the workflow s
 
 ## Find them
 
-[n8n-find-old-models.json](n8n-find-old-models.json) is a workflow with three steps. It reads all workflows of your n8n and lists each step on a model that is off or soon will be, and the steps that hide the error. It changes nothing, and nothing leaves your n8n.
+[n8n-find-old-models.json](n8n-find-old-models.json) is a workflow for n8n. It reads all workflows of your n8n and lists each step on a model that is off or soon will be, and the steps that hide the error. You get a table to download and one text for your chat or email. It changes nothing, and nothing leaves your n8n.
 
 1. Copy the content of the file, open a new workflow in n8n and press Ctrl+V.
 2. In n8n, go to Settings, n8n API, and create a key. The scopes `workflow:list` and `workflow:read` are enough.
 3. In the step "All workflows", create a credential with that key and the address of your n8n, for example `https://your-n8n.example.com/api/v1`.
-4. Run it and open the last step.
+4. Run it and open the step "Steps with an old model". If you activate the workflow (Publish in newer versions), it looks again every Monday at 8:00.
 
 Tried in n8n 1.123.112, 2.50.20 and 3.8.0. n8n Cloud has no API during the free trial.
 
