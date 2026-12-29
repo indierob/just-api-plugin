@@ -15,7 +15,7 @@ import { bugs } from './lib/bugs.mjs';
 import { commits } from './lib/commits.mjs';
 import { improve } from './lib/improve.mjs';
 import { migrate } from './lib/migrate.mjs';
-import { models } from './lib/models.mjs';
+import { models, router } from './lib/models.mjs';
 import { workflows } from './lib/workflows.mjs';
 import { history } from './lib/conversation.mjs';
 import { explain } from './lib/explain.mjs';
@@ -26,7 +26,7 @@ import { regress } from './lib/regress.mjs';
 import { review } from './lib/review.mjs';
 import { html } from './lib/report.mjs';
 import { spend } from './lib/spend.mjs';
-import { isOpenAI, lifeOf, priceOf, readModel, talk } from './lib/openai.mjs';
+import { isOpenAI, lifeOf, readModel, talk } from './lib/openai.mjs';
 import { CALLS, voiceAgent } from './lib/voice.mjs';
 
 const SELF = fileURLToPath(import.meta.url), HERE = dirname(SELF), VERSION = JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8')).version;
@@ -43,6 +43,7 @@ const HELP = `Just API ${VERSION}
        --from claude-haiku-4-5 --to claude-haiku-5-5 compares an old model with a new one
        --from openai:gpt-4.1 --to openai:gpt-6-luna works too, with your OPENAI_API_KEY and without Claude Code.
        chat:<model> uses Chat Completions, also of another provider: set OPENAI_BASE_URL
+       openrouter:<maker>/<model> asks any model at OpenRouter, with your OPENROUTER_API_KEY
   just-api improve [test.json]      after a run: find the sentence that the small model was missing in your
                                     instructions or call descriptions, and test it, also on cases it has not seen
        --rounds 3  --writer sonnet  --runs 5  --max-cost 5
@@ -74,6 +75,7 @@ const HELP = `Just API ${VERSION}
                                     Amazon Bedrock, Google Cloud and Microsoft Foundry too. Changes nothing, calls no model.
        --days 60  ends with exit code 1 if one is switched off or will be within 60 days  --json
        --docs     reads Markdown files too, because people copy your examples
+       --openrouter  the names of OpenRouter, compared with its public list: gone, going, and what could take their place
   just-api n8n [files or folder]    writes copies of your n8n workflows that run with GPT-6 Luna in place of the OpenAI
                                     models that end, such as GPT-4o on 14 January 2027. Calls no model, sends nothing.
        --out n8n-repaired   the folder for the copies. The originals stay as they are   --json
@@ -112,7 +114,7 @@ const HELP = `Just API ${VERSION}
   just-api trial                    everything without limits for 14 days, free, without an account
 
 The test file defaults to just-api.json. You need Node 20 or later and Claude Code, signed in or with ANTHROPIC_API_KEY.
-For OpenAI models you need OPENAI_API_KEY instead.
+For OpenAI models you need OPENAI_API_KEY instead, for models at OpenRouter OPENROUTER_API_KEY.
 Without a license, a run covers the first 2 tasks of your test, 2 commits or 2 bugs. Licenses: https://just-api.ai/runner`;
 // What to say when a run stops at the free limit. A machine whose free key has ended is not offered another.
 const needs = l => 'need a license, $99 once: https://just-api.ai/runner' + (l.why ? '' : '\nOr take the limit away for 14 days, free and without an account: just-api trial');
@@ -122,7 +124,7 @@ const argv = process.argv.slice(2), command = argv[0];
 // For `test`, 1 means that the agent got worse. So everything that keeps the test from running ends with 2.
 const fail = m => { console.error(m); process.exit(command === 'test' ? 2 : 1); };
 const flag = (name, otherwise) => { const i = argv.indexOf('--' + name); return i < 0 ? otherwise : argv[i + 1]; };
-const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && (!(all[i - 1] || '').startsWith('--') || /^--(json|docs|list|save|always|strict|lines|older)$/.test(all[i - 1]))); // These take no value.
+const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && (!(all[i - 1] || '').startsWith('--') || /^--(json|docs|list|save|always|strict|lines|older|openrouter)$/.test(all[i - 1]))); // These take no value.
 
 async function read(where, base = process.cwd()) {
   let text;
@@ -422,7 +424,7 @@ function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
   const out = f => join(test.out || test.base, named(test.path, f));
   writeFileSync(out('report-runs.json'), JSON.stringify(results));
   const verdicts = judge(test, results, models), notes = [...new Set(results.flatMap(r => r.notes))];
-  const odd = [...new Set(results.filter(r => !r.error).flatMap(r => r.served.filter(s => !s.includes(isOpenAI(r.model) ? readModel(r.model).id.split('/').at(-1) : r.model.replace(/^claude-/, '').split(/[-:]/)[0]))))];
+  const odd = [...new Set(results.filter(r => !r.error).flatMap(r => r.served.filter(s => !s.includes(isOpenAI(r.model) ? readModel(r.model).id.split('/').at(-1).split(':')[0] : r.model.replace(/^claude-/, '').split(/[-:]/)[0]))))];
   if (odd.length) notes.push(`Some runs also used ${odd.join(', ')}. Compare costs with care.`);
   // Above 100,000 prompt tokens Haiku 5.5 has a second price. A tool list that is a little too long makes every request cost five times as much.
   for (const m of [models.small, models.large]) {
@@ -434,11 +436,11 @@ function finish({ test, results, models, runs, spent, stopped, left = 0 }) {
   for (const m of new Set(Object.values(models).filter(isOpenAI))) {
     const l = lifeOf(m);
     if (l) notes.push(l.say);
-    if (process.env.OPENAI_BASE_URL || !priceOf(readModel(m).id)) notes.push(`The price of ${m} is not known here, so its cost is missing and --max-cost does not stop its runs.`);
+    if (results.some(r => r.model === m && !r.error && r.cost == null)) notes.push(`The price of ${m} is not known here, so its cost is missing and --max-cost does not stop its runs.`);
   }
   if (stopped) notes.push(`Stopped at $${spent.toFixed(2)}, before all runs were done. Raise --max-cost to finish.`);
   if (left) notes.push(`${left} more ${left === 1 ? 'task' : 'tasks'} of the test file ${left === 1 ? 'was' : 'were'} not run. The free version runs the first ${FREE}. A license covers all tasks and agents of your company, $99 once: https://just-api.ai/runner. The command just-api trial takes the limit away for 14 days, free.`);
-  const report = { made_with: `Just API ${VERSION}`, date: new Date().toISOString(), test: test.name || 'My agent', models, ...(Object.values(models).some(isOpenAI) && { priced_by: 'OpenAI' }), runs_per_task: runs, spent_usd: Math.round(spent * 10000) / 10000, verdicts, notes };
+  const report = { made_with: `Just API ${VERSION}`, date: new Date().toISOString(), test: test.name || 'My agent', models, ...(Object.values(models).some(isOpenAI) && { priced_by: 'the provider' }), runs_per_task: runs, spent_usd: Math.round(spent * 10000) / 10000, verdicts, notes };
   writeFileSync(out('report.json'), JSON.stringify(report, null, 1));
   writeFileSync(out('report.html'), html(report));
   const money = c => (c == null ? 'n/a' : '$' + (c * 1000).toFixed(2));
@@ -618,6 +620,7 @@ else if (command === 'schema') schema({ argv: argv.slice(1), flag, fail });
 else if (command === 'explain') explain({ argv: argv.slice(1), flag, fail });
 else if (command === 'history') history({ argv: argv.slice(1), flag, fail });
 else if (command === 'migrate') migrate({ dir: plain[0], to: flag('to'), json: argv.includes('--json'), fail });
+else if (command === 'models' && argv.includes('--openrouter')) await router({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), docs: argv.includes('--docs'), fail });
 else if (command === 'models') models({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), docs: argv.includes('--docs'), fail });
 else if (command === 'n8n') workflows({ paths: plain, out: flag('out'), older: argv.includes('--older'), calendar: argv.includes('--calendar'), json: argv.includes('--json'), fail });
 else if (command === 'accept') cmdAccept(file);

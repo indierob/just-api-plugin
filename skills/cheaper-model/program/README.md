@@ -58,6 +58,7 @@ The second line keeps what your agent does today, ten runs of each task. The thi
 
 - `openai:<model>` uses the Responses API. `chat:<model>` uses Chat Completions. A level can follow, as in `openai:gpt-6-luna:low`.
 - `OPENAI_BASE_URL` leads to another provider that speaks the same way. The program then knows no prices, shows no cost, and `--max-cost` does not stop these runs.
+- `openrouter:<maker>/<model>` asks a model at OpenRouter, for example `openrouter:openai/gpt-4.1-mini` or `openrouter:google/gemini-3.8-flash:low`. It uses your `OPENROUTER_API_KEY`. OpenRouter says what each request cost, so the report shows costs and `--max-cost` works. Built after OpenRouter's documentation and tested against a stand-in, not yet with a real key.
 - `JUST_API_OPENAI_BODY='{"temperature":0}'` adds fields to every request, for what your own code sends as well. Some models refuse some fields.
 - Tools are sent with `"strict": false` unless your tool list says otherwise. Responses are not stored at OpenAI (`"store": false`).
 - `improve` can test OpenAI models, but Claude writes the new text. `bugs`, `commits`, `review` and `spend` are for Claude only.
@@ -237,6 +238,8 @@ It lists every Claude and OpenAI model in the files of the current folder, or of
 It also finds calls that name no model, because then the library picks one: `ChatOpenAI()` of LangChain and `OpenAI()` of LlamaIndex still ask for gpt-3.5-turbo, which has been off since 23 October 2026, and `openai.LLM()` of LiveKit Agents and `OpenAILLMService()` of Pipecat ask for gpt-4.1, which stops on 14 January 2027. Read from the requests of the releases of 28 December 2026.
 
 `--days 60` ends with exit code 1 if a model is switched off or will be within 60 days, so an automatic check can stop there. A line with the comment `just-api: ok` is left out. `--json` prints the list as data. `--docs` reads your Markdown files (`.md`, `.mdx`, `.rst`) too: an example in a manual that names a switched-off model fails for everybody who copies it.
+
+**With OpenRouter:** `just-api models --openrouter` compares the names in your files, such as `openai/gpt-4.1-mini`, with OpenRouter's public list. It shows which are no longer there, which have an end date, and what could take their place. `--days 30` ends with exit code 1 here too. It loads the list from openrouter.ai and asks there for names that are not on it. Nothing else of your files is sent.
 
 The dates were read on 28 December 2026. A Claude model that is newer than the list is shown as “Not in our list”. An OpenAI name that the list does not know is left out.
 

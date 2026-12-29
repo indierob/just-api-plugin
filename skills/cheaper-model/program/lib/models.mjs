@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { filesOf, readable, SKIP } from './migrate.mjs';
 import { modelsIn, READ, statusOf } from './status.js';
 import { day, openaiIn, openaiStatus, unnamed } from './openai-models.js';
+import { LIST, ONE, routerCheck } from './openrouter.js';
 
 const TESTS = /(^|\/)(__tests__|tests?|spec|fixtures|docs|examples?)\/|[._](test|spec)\.|\.(mdx?|rst)$/i; // These come last in the list of places.
 const DOCS = /\.(mdx?|rst)$/i;
@@ -23,6 +24,42 @@ export function modelsOf(dir, { docs = false } = {}) { // [{ id, state, …, pla
   const unsaid = [...quiet.values()].filter(u => !u.maybe || !chosen);
   const rank = { off: 0, wrong: 1, soon: 2, unknown: 3, on: 4 }, test = p => TESTS.test(p.file);
   return { files, models: [...by].map(([id, places]) => ({ ...(/claude/.test(id) ? statusOf(id) : openaiStatus(id)), places: places.sort((a, b) => test(a) - test(b)) })).sort((a, b) => rank[a.state] - rank[b.state] || b.places.length - a.places.length), ...(unsaid.length ? { unnamed: unsaid } : {}) };
+}
+// `just-api models --openrouter`: the names of a project against OpenRouter's public list. The list is loaded; of your files only names that are not on it are asked for.
+async function get(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
+  return (await r.json()).data;
+}
+export async function router({ dir = '.', days, json, docs, fail, log = console.log }) {
+  const root = resolve(dir), n = days === undefined ? null : Number(days), base = process.env.OPENROUTER_BASE_URL?.replace(/\/+$/, '');
+  if (!existsSync(root) || !statSync(root).isDirectory()) return fail(`There is no folder ${root}.`);
+  if (n !== null && !(n >= 0)) return fail('--days takes a number, for example --days 60.');
+  let list; try { list = await get(base ? base + '/models' : LIST); } catch (e) { return fail(`Could not read OpenRouter's list of models: ${e.cause?.message || e.message}`); }
+  const seen = new Map(), by = new Map(); let files = 0;
+  const ask = async id => { if (!seen.has(id)) seen.set(id, await get((base ? base + '/model/' : ONE) + id).catch(() => null)); return seen.get(id); };
+  for (const file of filesOf(root)) {
+    if (SKIP.test(file) || !(readable(file) || (docs && DOCS.test(file)))) continue;
+    const path = join(root, file); let text; try { if (!statSync(path).isFile() || statSync(path).size > 1e6) continue; text = readFileSync(path, 'utf8'); } catch { continue; }
+    if (text.includes('\0')) continue;
+    files++; const rows = text.split('\n');
+    for (const { lines, ...m } of await routerCheck(text, list, ask)) for (const line of lines) if (!/just-api: ok/.test(rows[line - 1])) { if (!by.has(m.id)) by.set(m.id, { ...m, places: [] }); by.get(m.id).places.push({ file, line }); }
+  }
+  const rank = { gone: 0, ends: 1, on: 2 }, all = [...by.values()].sort((a, b) => rank[a.state] - rank[b.state] || (a.date || '').localeCompare(b.date || '') || b.places.length - a.places.length);
+  if (n !== null && all.some(m => m.state === 'gone' || (m.state === 'ends' && m.days <= n))) process.exitCode = 1;
+  if (json) return log(JSON.stringify({ files, models: all }, null, 2));
+  if (!all.length) return log(`Read ${files} files in ${root}. None of them names a model of OpenRouter, such as openai/gpt-6-luna.`);
+  const head = { gone: 'Not on OpenRouter', ends: 'OpenRouter removes it', on: 'On OpenRouter, without an end date' };
+  let was; for (const m of all) {
+    if (m.state !== was) log(`\n${head[was = m.state]}`);
+    const at = m.places.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', '), more = m.places.length - 3;
+    const next = [...(m.paid ? [`${m.paid.id} (${m.paid.price})`] : []), ...(m.instead || []).map(i => `${i.id} (${i.price}${i.without.length ? `, does not list ${i.without.join(', ')}` : ''})`)];
+    log(`  ${m.id}${m.date ? ` on ${day(m.date)}` : ''}${m.follows ? `, today ${m.follows}` : ''}${m.home ? `\n      OpenAI itself ${m.home.state === 'off' ? 'switched it off' : 'switches it off'} on ${day(m.home.date)}. OpenRouter gives no date.` : ''}${next.length ? `\n      Candidates: ${next.join(' or ')}` : ''}\n      ${at}${more > 0 ? ` and ${more} more` : ''}`);
+  }
+  log(`\nRead ${files} files and OpenRouter's list of ${list.length} models. Prices: dollars for a million tokens in and out.
+A name in your code can also belong to another service, such as Hugging Face. A line with "just-api: ok" is left out.
+Does your agent work as well on another model? just-api run --from openrouter:<old> --to openrouter:<new>`);
 }
 const HEAD = { off: 'Switched off', wrong: 'No model has this name', soon: 'Will be switched off', unknown: 'Not in our list', on: 'Served' };
 
