@@ -292,15 +292,15 @@ const leftQuestion = r => { const x = (r.text || '').replace(/ANSWER:.*$/s, '');
 // [] when the run is right, null when it is not, and the list of extra fields when it did everything expected and filled in more.
 const extras = (t, exp, r, ops) => (isAnswer(t) ? (answerKey(r.answer) === answerKey(exp.answer) && !r.writes.length ? [] : null) : exp.asks && !leftQuestion(r) ? null : compare(exp.writes, r.writes, ops));
 
-function agreed(t, runs) {
-  const groups = new Map();
-  for (const r of runs) { const k = isAnswer(t) ? answerKey(r.answer) : JSON.stringify(outcome(r.writes.map(w => bare(w)))); groups.set(k, [...(groups.get(k) || []), r]); }
+function agreed(t, runs, ops) {
+  const groups = new Map(), free = freeFields([], {}, ops);
+  for (const r of runs) { const k = isAnswer(t) ? answerKey(r.answer) : JSON.stringify(outcome(r.writes.map(w => bare(w)), free)); groups.set(k, [...(groups.get(k) || []), r]); }
   const best = [...groups.values()].sort((a, b) => b.length - a.length)[0];
   if (!best || best.length < Math.max(2, Math.ceil(runs.length * 0.8))) return null;
   return isAnswer(t) ? { answer: best[0].answer } : { writes: best[0].writes.map(w => bare(w)) };
 }
 
-function why(t, exp, r) {
+function why(t, exp, r, ops) {
   const out = [];
   for (const c of new Set(r.calls.filter(x => x.cut).map(x => x.call))) {
     const first = r.calls.filter(x => x.call === c);
@@ -308,7 +308,7 @@ function why(t, exp, r) {
   }
   for (const x of new Set(r.calls.flatMap(c => (c.inside || []).map(m => `It wrote the field ${m.to} inside the text of ${m.from}, in ${c.call}.`)))) out.push(x);
   if (isAnswer(t)) { if (answerKey(r.answer) !== answerKey(exp.answer)) out.push(`It answered ${r.answer ?? 'nothing'} instead of ${exp.answer}.`); if (r.writes.length) out.push(`It changed data although the task only asks a question: ${r.writes.map(w => w.call).join(', ')}.`); return out; }
-  const free = freeFields(exp.writes), want = outcome(settle(exp.writes, r.writes), free), got = outcome(r.writes.map(w => bare(w, exp.writes)), free), missing = [];
+  const free = freeFields(exp.writes, {}, ops), want = outcome(settle(exp.writes, r.writes), free), got = outcome(r.writes.map(w => bare(w, exp.writes)), free), missing = [];
   for (const w of want) { const i = got.indexOf(w); if (i < 0) missing.push(w); else got.splice(i, 1); }
   const say = w => { const x = JSON.parse(w); return `${x.call} with ${JSON.stringify(x.with)}`; };
   for (const w of missing) out.push(`Missing: ${say(w)}`);
@@ -324,12 +324,12 @@ function judge(test, results, models) {
   const silent = new Set(check(test.api ? test.source : { tools: test.source }).silent?.map(l => (test.api ? 'GET ' : '') + l.path));
   return test.tasks.filter(t => results.some(r => r.task === t.name)).map(t => {
     const of = m => results.filter(r => r.task === t.name && r.model === m), ok = m => of(m).filter(r => !r.error);
-    const exp = t.expected || agreed(t, ok(models.large));
+    const exp = t.expected || agreed(t, ok(models.large), ops);
     const right = r => !!extras(t, exp, r, ops);
     const side = m => { const v = ok(m), good = exp ? v.filter(r => right(r)) : []; return { model: m, right: exp ? good.length : null, runs: v.length, errors: of(m).length - v.length, cost: v.some(r => r.cost != null) ? v.reduce((s, r) => s + (r.cost || 0), 0) / v.length : null }; };
     const large = side(models.large), small = side(models.small), bad = exp ? ok(models.small).filter(r => !right(r)) : [], added = exp ? ok(models.small).map(r => extras(t, exp, r, ops)).filter(x => x?.length) : [];
     const early = list => [...new Set(list.flatMap(r => r.calls.filter(c => c.cut && !r.calls.some(x => x.call === c.call && x.next_page)).map(c => c.call)))];
-    const badLarge = exp ? ok(models.large).filter(r => !right(r)) : [], cut = early(bad), cutLarge = early(badLarge), other = badLarge.length === large.runs && large.runs > 1 ? agreed(t, badLarge) : null;
+    const badLarge = exp ? ok(models.large).filter(r => !right(r)) : [], cut = early(bad), cutLarge = early(badLarge), other = badLarge.length === large.runs && large.runs > 1 ? agreed(t, badLarge, ops) : null;
     const fine = small.runs && small.right === small.runs;
     let verdict, reason;
     if (!exp) { verdict = 'unclear'; reason = `The runs of ${models.large} did not agree with each other. The request, the instructions or the test data can be read in more than one way. Settle that first.`; }
@@ -344,7 +344,7 @@ function judge(test, results, models) {
     else if (cut.length) { verdict = 'fix, then move'; reason = `${models.small} missed rows because ${cut.join(' and ')} stops early${cut.some(c => silent.has(c)) ? ' and nothing in the document says so' : ''}. ${advice(cut)}`; }
     else { verdict = 'keep'; reason = `${models.small} was wrong in ${small.runs - small.right} of ${small.runs} runs.`; }
     const f = other ? badLarge[0] : bad[0];
-    return { task: t.name, request: t.request, kind: isAnswer(t) ? 'answer' : 'do', verdict, reason, large, small, expected: exp, expected_from: t.expected ? 'test file' : exp ? `the matching runs of ${models.large}` : null, failure: f ? { model: f.model, why: why(t, exp, f), said: f.text.slice(0, 900), calls: f.calls } : null };
+    return { task: t.name, request: t.request, kind: isAnswer(t) ? 'answer' : 'do', verdict, reason, large, small, expected: exp, expected_from: t.expected ? 'test file' : exp ? `the matching runs of ${models.large}` : null, failure: f ? { model: f.model, why: why(t, exp, f, ops), said: f.text.slice(0, 900), calls: f.calls } : null };
   });
 }
 

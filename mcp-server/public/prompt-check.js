@@ -1,6 +1,7 @@
 // Looks in an agent's instructions and tool list for the gaps at which Claude Haiku 5.5 failed in our tests.
 // It compares words and runs no model. The same file runs in the browser on /haiku-5-5-prompt-check and in the MCP server.
 import { checkTools } from './check.js';
+import { promptExample } from './json-answer.js';
 
 const SITE = 'https://just-api.ai';
 const TIME = /\b(minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|noon|midnight)\b/i;
@@ -61,6 +62,14 @@ export function checkPrompt(input, toolsInput) {
     why: 'With “free cancellation up to 24 hours before”, Haiku 5.5 asked for the late fee in 24 of 75 cancellations that were in good time.',
     after: 'With “until” instead of “up to” it made no mistake in 75.', details: SITE + '/haiku-5-5-free-cancellation',
   }, 'No time limit written as “up to … before”');
+
+  // An example of JSON as Python prints a dict
+  const shown = promptExample(text).places;
+  add(shown.length, {
+    id: 'python_example', title: 'The example of JSON has single quotes', rewrite: shown.slice(0, 10).map(x => ({ was: text.slice(x.from, x.to).slice(0, 300), better: x.json.slice(0, 300) })),
+    why: 'Haiku 5.5 copies them, and json.loads cannot read the answer: 26 of 60 failed. In Python this happens when a dict goes into the prompt without json.dumps.',
+    after: 'With json.dumps(example) in the prompt all 60 could be read.', details: SITE + '/claude-json-decode-error',
+  }, /\{\s*"[^"\n]{1,80}"\s*:/.test(text) && 'The example of JSON is real JSON');
 
   // 2. A search that finds nothing
   const byWords = t => /\bsearch\b/i.test(plain(t.name)) || (/\b(find|query|lookup|look up)\b/i.test(plain(t.name)) && Object.keys((t.input_schema ?? t.inputSchema)?.properties ?? {}).some(k => WORDS.test(k)));

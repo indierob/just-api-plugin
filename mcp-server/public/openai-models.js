@@ -125,7 +125,7 @@ export function toCurrent(request, now) {
   const was = baseOf(request.model), { state, use } = openaiStatus(request.model, now); if (state === 'on' || !use) return null;
   const chat = Array.isArray(request.messages), tools = !!(request.tools?.length || request.functions?.length);
   if (use === 'gpt-6-luna' && !/realtime|audio|image/.test(was)) return toLuna(request);
-  if (QUICK.test(was) || (THINKS.test(was) && chat && tools)) { const r = toLuna(request); r.notes.push(`OpenAI’s list names \`${use}\` for \`${was}\`. ${QUICK.test(was) ? 'GPT-6 Luna costs less, and OpenAI recommends it for the newer GPT-4o and GPT-4.1.' : `That model takes tools only in the Responses API. If your agent needs the reasoning, move it there and use \`${use}\`.`}`); return r; }
+  if (QUICK.test(was) || (THINKS.test(was) && chat && tools)) { const r = toLuna(request); r.notes.push(`OpenAI’s list names \`${use}\` for \`${was}\`. ${QUICK.test(was) ? 'GPT-6 Luna costs less, and OpenAI recommends it for the newer GPT-4o and GPT-4.1.' : `With tools it reasons only in the Responses API. If your agent needs the reasoning, move it there and use \`${use}\`.`}`); return r; }
   if (!THINKS.test(was)) return null;
   const b = structuredClone(request), changes = [`\`${request.model}\` is now \`${use}\`.`], e = chat ? b.reasoning_effort : b.reasoning?.effort;
   b.model = use;

@@ -360,6 +360,7 @@ Rules for a call:
 | `on` | The collection it works on |
 | `key` | The parameter that holds the ID |
 | `match` | `{"parameter": "record field"}`, when the names differ. The value then has to be equal. Without a rule, `search`, `q` or `searchTerm` looks for all its words in the whole record, and `titleContains` or `name_like` for a part of that field |
+| `best` | `5`: the search ranks, as over the articles of a help center. It returns the five records closest to the words of the question, not only those that hold every word |
 | `page` | Rows one answer returns, when the document gives no size |
 | `more` | Name of the field that says more rows are left, when the document does not describe the answer |
 | `set` | Fields an action changes, or the status a new record starts with |

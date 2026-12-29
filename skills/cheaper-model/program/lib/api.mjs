@@ -102,6 +102,16 @@ function fromOpenapi(doc) {
 }
 
 // The words of a tool name, verb first: list_orders, shop_list_orders (when every tool starts with "shop") and orders.list all give list, orders.
+// {"best": 5}: a search that ranks, as over the articles of a help center. Rare words count more, endings do not, and a record that shares less than a third of what the records know of the question stays out.
+const FILLER = new Set('the and for you your our can how what when where why who does did are was were with from that this have has not any there will would could should about into out get'.split(' '));
+const stems = x => new Set((String(x).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(w => w.length > 2 && !FILLER.has(w)).map(w => w.slice(0, 5)));
+function closest(rows, question, most) {
+  const read = rows.map(r => stems(Object.values(r).map(v => (v && typeof v === 'object' ? JSON.stringify(v) : v)).join(' ')));
+  // A word that stands in no record says nothing about which one is closest.
+  const asked = [...stems(question)].filter(w => read.some(t => t.has(w)));
+  const worth = asked.map(w => Math.log(1 + rows.length / (1 + read.filter(t => t.has(w)).length))), all = worth.reduce((a, b) => a + b, 0);
+  return rows.map((r, i) => [r, asked.reduce((a, w, n) => a + (read[i].has(w) ? worth[n] : 0), 0)]).filter(([, score]) => score > 0 && score * 3 >= all).sort((a, b) => b[1] - a[1]).slice(0, Number(most) || 5).map(([r]) => r);
+}
 const LAST = ['list', 'search', 'find', 'get', 'read', 'fetch', 'show', 'create', 'add', 'update', 'edit', 'delete', 'remove'];
 function wordsOf(name, prefix) {
   let w = snake(name).split('_').filter(Boolean);
@@ -256,6 +266,7 @@ export function createCopy({ source, data = {}, rules = {}, faults = {} }) {
       else if (SKIP.test(s)) start = Number(v) || 0;
       else if (CURSOR.test(s) && whole(op, name)) start = Number(v) || 0;
       else if (CURSOR.test(s)) { const i = rows.findIndex(r => String(idOf(r)) === String(v)); start = i < 0 ? 0 : i + 1; }
+      else if (SEARCH.test(s) && op.best) rows = closest(rows, v, op.best);
       else if (SEARCH.test(s)) { const words = String(v).toLowerCase().split(/\s+/); rows = rows.filter(r => { const t = JSON.stringify(r).toLowerCase(); return words.every(w => t.includes(w)); }); }
       else if (rows.length) notes.add(`${op.id}: the copy ignores "${name}", because no record in "${op.on}" has that field. Add a "match" rule.`);
     }
@@ -366,7 +377,7 @@ function tidy(v, k = '', free) {
   if (typeof v === 'number') return String(v);
   if (typeof v === 'string' && !free.has(k) && PHONE.test(snake(k))) return dial(v);
   if (typeof v === 'string' && !free.has(k) && WHEN.test(v.trim())) return moment(v.trim());
-  if (typeof v === 'string') return free.has(k) || TEXT.test(snake(k)) || (v.length > 60 && /\s/.test(v)) ? '(text)' : v.trim().replace(/\s+/g, ' ').replace(/[.,;]+$/, '');
+  if (typeof v === 'string') return free.has(k) || (TEXT.test(snake(k)) && !free.fixed?.has(k)) || (v.length > 60 && /\s/.test(v)) ? '(text)' : v.trim().replace(/\s+/g, ' ').replace(/[.,;]+$/, '');
   return v;
 }
 // Many update calls take the whole record. A value the record has already changes nothing: the paths of such fields, without the ID.
@@ -386,8 +397,12 @@ export function bare(w, expected = []) {
   for (const f of w.same) if (!expected.some(e => e.call === w.call && (whole(f) ? e.with?.[f] : at(e.with, f)) !== undefined)) { if (whole(f)) delete out[f]; else { const i = f.indexOf('.'); delete out[f.slice(0, i)][f.slice(i + 1)]; } }
   return { call: w.call, with: out };
 }
+// Fields with a list of allowed values are never free text, also when they are called "reason".
+const fixedOf = new WeakMap();
+const fixed = op => { if (!fixedOf.has(op)) { const set = new Set(), walk = (x, k, d) => { if (!x || typeof x !== 'object' || d > 8) return; if (Array.isArray(x.enum) && k) set.add(k); for (const [n, p] of Object.entries(x.properties || {})) walk(p, n, d + 1); walk(x.items, k, d + 1); for (const y of [x.anyOf, x.oneOf, x.allOf].flat()) walk(y, k, d + 1); }; walk(op.body, '', 0); fixedOf.set(op, set); } return fixedOf.get(op); };
 // Fields whose expected value is "(text)" are free text, whatever their name.
-export function freeFields(writes = [], out = {}) {
+export function freeFields(writes = [], out = {}, ops = []) {
+  for (const op of ops) if (op.write !== false && fixed(op).size) (out[op.id] ??= new Set()).fixed = fixed(op);
   const walk = (v, k, set) => { if (v === '(text)') set.add(k); else if (v && typeof v === 'object') for (const [n, x] of Object.entries(v)) walk(x, Array.isArray(v) ? k : n, set); };
   for (const w of writes) walk(w.with, '', (out[w.call] ??= new Set()));
   return out;
@@ -413,7 +428,7 @@ function covers(e, g, schema, at = '') {
   return out;
 }
 export function compare(expected, writes, ops) {
-  const free = freeFields(expected), t = w => { const k = onceKey(ops.find(o => o.id === w.call) || {}), { [k]: _, ...rest } = w.with; return tidy(rest, '', free[w.call] || new Set()); }, left = [...writes], extra = [];
+  const free = freeFields(expected, {}, ops), t = w => { const k = onceKey(ops.find(o => o.id === w.call) || {}), { [k]: _, ...rest } = w.with; return tidy(rest, '', free[w.call] || new Set()); }, left = [...writes], extra = [];
   if (left.length !== expected.length) return null;
   // Exact matches go first, so that a write with extra fields never takes the place of an exact one.
   const todo = [];
@@ -424,7 +439,7 @@ export function compare(expected, writes, ops) {
 }
 // The expected writes with one value in the place of each "one_of": the value the agent used, or else the first.
 export const settle = (expected, writes = []) => {
-  const none = new Set(), pick = (e, k, got) => { const c = choice(e); if (c) return c.find(x => got.some(g => g && k in g && JSON.stringify(tidy(x, k, none)) === JSON.stringify(tidy(g[k], k, none)))) ?? c[0]; if (Array.isArray(e)) return e.map(x => pick(x, k, got)); return e && typeof e === 'object' ? Object.fromEntries(Object.entries(e).map(([n, x]) => [n, pick(x, n, k ? got.map(g => g?.[k]) : got)])) : e; };
+  const none = new Set(), pick = (e, k, got) => { const c = choice(e); if (c) return c.find(x => got.some(g => g && k in g && JSON.stringify(x) === JSON.stringify(g[k]))) ?? c.find(x => got.some(g => g && k in g && JSON.stringify(tidy(x, k, none)) === JSON.stringify(tidy(g[k], k, none)))) ?? c[0]; if (Array.isArray(e)) return e.map(x => pick(x, k, got)); return e && typeof e === 'object' ? Object.fromEntries(Object.entries(e).map(([n, x]) => [n, pick(x, n, k ? got.map(g => g?.[k]) : got)])) : e; };
   return expected.map(w => ({ ...w, with: pick(w.with, '', writes.filter(g => g.call === w.call).map(g => g.with)) }));
 };
 // What an agent did, without the wording: the accepted writes, in any order.
