@@ -1,0 +1,21 @@
+# Checks just-api.ai from outside every half hour and keeps the results on the branch "status".
+# https://just-api.ai/status shows them.
+name: status
+on:
+  schedule: [{ cron: '7,37 * * * *' }]
+  workflow_dispatch:
+  push: { branches: [main], paths: ['.github/**'] }
+permissions: { contents: write }
+concurrency: status
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git fetch -q --depth 1 origin status && git show FETCH_HEAD:history.json > "$RUNNER_TEMP/old.json" || echo '{}' > "$RUNNER_TEMP/old.json"
+          node .github/status/check.mjs "$RUNNER_TEMP/old.json" "$RUNNER_TEMP/history.json"
+          git checkout -q --orphan next && git rm -rqf . && cp "$RUNNER_TEMP/history.json" history.json && git add history.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Checks up to $(date -u +'%F %H:%M') UTC"
+          git push -q --force origin HEAD:status
