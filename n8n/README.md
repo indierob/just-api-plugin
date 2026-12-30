@@ -41,9 +41,11 @@ A workflow without an error can still sort a mail into the wrong folder. Your n8
 
 1. Paste it into a new workflow, as above. The n8n key needs the scopes `workflow:list`, `workflow:read`, `execution:list` and `execution:read`. Choose it in "All workflows" and in "Its past runs".
 2. Choose your OpenAI credential in "Ask the new model".
-3. Run it and open "Write one message".
+3. For a first try, set `questions_per_step` to 2 in "Settings". Run it and open "Write one message".
 
 It works after 14 January too, as long as n8n still has the runs. By default n8n deletes them [after 14 days](https://docs.n8n.io/deploy/host-n8n/configure-n8n/scaling/manage-execution-data). Steps with tools or pictures are left out. It changes no workflow. The questions go only to OpenAI, and they can hold data of your customers.
+
+Tried in n8n 1.123.112, 2.50.20 and 3.8.0 with a stand-in for OpenAI's API, not yet with the real one. If something looks odd, please tell us: hello@just-api.ai
 
 Your prompt does not run in n8n? [Save what the old model answers](https://just-api.ai/save-gpt-4o-answers) before 14 January, and compare in the browser. The page also opens the file of this workflow.
 
