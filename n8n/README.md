@@ -31,4 +31,10 @@ npm install -g https://just-api.ai/just-api.tgz
 just-api n8n workflows/
 ```
 
-Free, and it runs on your machine. We are not connected with n8n or OpenAI. A mistake? hello@just-api.ai
+Free, and it runs on your machine.
+
+## Compare the answers
+
+A workflow without an error can still sort a mail into the wrong folder. Until 14 January you can [save what the old model answers](https://just-api.ai/save-gpt-4o-answers) and compare the new one with it, in the browser and without code. After that OpenAI no longer has the old model.
+
+We are not connected with n8n or OpenAI. A mistake? hello@just-api.ai

@@ -49,6 +49,8 @@ npm install -g https://just-api.ai/just-api.tgz
 just-api models
 ```
 
+Save the answers of the old model while OpenAI still has it, and compare the new one with them later: [paste a prompt and real inputs](https://just-api.ai/save-gpt-4o-answers) in the browser, without code. Your key and your texts go to OpenAI only.
+
 Your agent lives in a builder? There is a page for each: [n8n](https://just-api.ai/n8n-gpt-4o-shutdown) (and [a workflow that finds all affected steps](https://github.com/indierob/just-api-plugin/tree/main/n8n) inside your n8n), [Make](https://just-api.ai/make-gpt-4o-shutdown), [Zapier](https://just-api.ai/zapier-gpt-4o-shutdown), [Bubble and FlutterFlow](https://just-api.ai/bubble-gpt-4o-shutdown), [Dify](https://just-api.ai/dify-gpt-4o-shutdown), [Flowise](https://just-api.ai/flowise-gpt-4o-shutdown), [Azure OpenAI](https://just-api.ai/azure-gpt-4o-retirement), [other agent platforms](https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms).
 
 ## Testing an agent
