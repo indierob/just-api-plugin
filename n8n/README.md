@@ -43,7 +43,15 @@ A workflow without an error can still sort a mail into the wrong folder. Your n8
 2. Choose your OpenAI credential in "Ask the new model".
 3. For a first try, set `questions_per_step` to 2 in "Settings". Run it and open "Write one message".
 
-It works after 14 January too, as long as n8n still has the runs. By default n8n deletes them [after 14 days](https://docs.n8n.io/deploy/host-n8n/configure-n8n/scaling/manage-execution-data). Steps with tools or pictures are left out. It changes no workflow. The questions go only to OpenAI, and they can hold data of your customers.
+It works after 14 January too, as long as n8n still has the runs. By default n8n deletes them [after 14 days](https://docs.n8n.io/deploy/host-n8n/configure-n8n/scaling/manage-execution-data). Steps with pictures are left out. It changes no workflow. The questions go only to OpenAI, and they can hold data of your customers.
+
+### Agents with tools
+
+An agent is compared move by move. For each call that the old model made, the new one gets the same talk up to there, with the results that the tools gave then, and the same tools to choose from. Does it make the same call, with the same values? And at the end, does it say the same? No tool is run, so nothing is booked, paid or sent twice.
+
+What this does not show: how a talk goes on after the new model did something else. For that you need a test in which the tools answer. [We write one for your agent](https://just-api.ai/free-agent-test), free.
+
+n8n does not save the definitions of the tools, so the workflow makes them again from the tool steps. We compared 28 tool steps of 14 types with what n8n really sends: they were the same, except for the descriptions that n8n writes by itself ("Send a message in Gmail"), where the workflow uses similar words. Of 77 agents with tools in public templates, it can read 64. Left out: agents with a tool from an MCP server, with an output parser next to their tools, or with an expression in a tool description that the workflow cannot read.
 
 Tried in n8n 1.123.112, 2.50.20 and 3.8.0 with a stand-in for OpenAI's API, not yet with the real one. If something looks odd, please tell us: hello@just-api.ai
 
