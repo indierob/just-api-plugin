@@ -42,7 +42,7 @@ Other ways to ask:
 | tts-1, tts-1-hd, gpt-4o-mini-tts | 6 January 2027 | [Two ways out](https://just-api.ai/openai-tts-shutdown), and [a free bridge](https://github.com/indierob/just-api-plugin/tree/main/speech-bridge) that keeps `/v1/audio/speech` working, also with Docker |
 | gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini | 14 January 2027 | [What breaks when you change only the name](https://just-api.ai/gpt-4o-gpt-4-1-shutdown) |
 
-The dates are from [OpenAI's list](https://developers.openai.com/api/docs/deprecations). The program finds these names in a folder and says what to write instead. A new name alone is often not enough: the pages above say which settings the new model refuses. The command is free, calls no model and sends nothing:
+The dates are from [OpenAI's list](https://developers.openai.com/api/docs/deprecations). The program finds these names in a folder and says what to write instead. A new name alone is often not enough: [the errors that come next, and one function that repairs the request](https://github.com/indierob/just-api-plugin/tree/main/openai-errors), in Python and JavaScript. The command is free, calls no model and sends nothing:
 
 ```
 npm install -g https://just-api.ai/just-api.tgz
