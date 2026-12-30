@@ -35,6 +35,16 @@ Free, and it runs on your machine.
 
 ## Compare the answers
 
-A workflow without an error can still sort a mail into the wrong folder. Until 14 January you can [save what the old model answers](https://just-api.ai/save-gpt-4o-answers) and compare the new one with it, in the browser and without code. After that OpenAI no longer has the old model.
+A workflow without an error can still sort a mail into the wrong folder. Your n8n has what you need to see that: each past run holds the question and the answer of the old model.
+
+[n8n-try-new-model.json](n8n-try-new-model.json) is a second workflow. It finds the steps on an old model, takes their questions and answers from past runs, sends the same questions to GPT-6 Luna (or another model) with your OpenAI key, and tells you for each step how many answers are the same. You get a table with old and new answers side by side, and a file with the old ones.
+
+1. Paste it into a new workflow, as above. The n8n key needs the scopes `workflow:list`, `workflow:read`, `execution:list` and `execution:read`. Choose it in "All workflows" and in "Its past runs".
+2. Choose your OpenAI credential in "Ask the new model".
+3. Run it and open "Write one message".
+
+It works after 14 January too, as long as n8n still has the runs. By default n8n deletes them [after 14 days](https://docs.n8n.io/deploy/host-n8n/configure-n8n/scaling/manage-execution-data). Steps with tools or pictures are left out. It changes no workflow. The questions go only to OpenAI, and they can hold data of your customers.
+
+Your prompt does not run in n8n? [Save what the old model answers](https://just-api.ai/save-gpt-4o-answers) before 14 January, and compare in the browser. The page also opens the file of this workflow.
 
 We are not connected with n8n or OpenAI. A mistake? hello@just-api.ai
