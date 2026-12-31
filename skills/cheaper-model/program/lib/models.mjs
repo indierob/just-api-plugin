@@ -1,5 +1,5 @@
 // `just-api models`: every Claude, OpenAI and Gemini model that a project names, and until when it is served.
-// Reads files on this machine. Calls no model, sends nothing, changes nothing.
+// Reads files on this machine. Calls no model, sends nothing, changes nothing. (--openai and --openrouter load a public list of models.)
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { filesOf, readable, SKIP } from './migrate.mjs';
@@ -13,8 +13,17 @@ const SIGN = 'https://just-api.ai/gemini-missing-thought-signature', GEM = /gemi
 
 const TESTS = /(^|\/)(__tests__|tests?|spec|fixtures|docs|examples?)\/|[._](test|spec)\.|\.(mdx?|rst)$/i; // These come last in the list of places.
 const DOCS = /\.(mdx?|rst)$/i;
-export function modelsOf(dir, { docs = false } = {}) { // [{ id, state, …, places: [{ file, line }] }]
+// What OpenAI's own list says now about a name. `live`: name -> the date it gives, or null for "none announced".
+export function asked(id, live, now = Date.now()) {
+  const ours = openaiStatus(id, now), name = id.replace(/^.*[/]/, ''), date = live.get(name);
+  if (!live.has(name)) return ours.state === 'off' ? ours : { ...ours, state: 'unlisted', say: `OpenAI's list for your key does not have it. It is switched off, written wrongly or closed to this key.${ours.date ? ` Its end was announced for ${day(ours.date)}.` : ''}` };
+  if (date) { const off = Date.parse(date) <= now; return { ...ours, state: off ? 'off' : 'soon', date, say: `OpenAI ${off ? 'switched' : 'switches'} it off on ${day(date)}.` }; }
+  return ours.date ? { ...ours, say: `${ours.say} OpenAI's list for your key still has it, without a date.` } : { ...ours, state: 'on', say: 'Served, with no end date yet.' };
+}
+export function modelsOf(dir, { docs = false, live } = {}) { // [{ id, state, …, places: [{ file, line }] }]
   const by = new Map(), quiet = new Map(), old = [], settings = [], unsigned = [], cloud = new Set(); let files = 0, chosen = false;
+  // Models with an end date that are no GPT, such as text-embedding-3-small: openaiIn does not look for them.
+  const others = [...(live ?? [])].filter(([id, date]) => date && /^[\w.-]+$/.test(id) && !/^(gpt-|chatgpt-|o\d|dall-e-|whisper-1$|tts-1|babbage-002$|davinci-002$|computer-use-)/.test(id)).map(([id]) => [id, new RegExp(`(?<![\\w.-])${id.replace(/\./g, '\\.')}(?![\\w-]|\\.\\d)`)]);
   for (const file of filesOf(dir)) {
     if (SKIP.test(file) || !(readable(file) || (docs && DOCS.test(file)))) continue;
     const path = join(dir, file); let text; try { if (!statSync(path).isFile() || statSync(path).size > 1e6) continue; text = readFileSync(path, 'utf8'); } catch { continue; }
@@ -29,12 +38,14 @@ export function modelsOf(dir, { docs = false } = {}) { // [{ id, state, …, pla
       const g = geminiCheck(text); for (const m of g.models) { if (g.cloud) cloud.add(m.id); for (const line of m.lines) add(m.id, line); }
       if (!/\b(gpt-\d|claude-|mistral|llama-)/i.test(text)) for (const l of g.look) for (const line of l.lines) if (!/just-api: ok/.test(rows[line - 1])) settings.push({ file, line, does: l.does, say: l.say });
     }
+    for (const [id, other] of others) if (text.includes(id)) rows.forEach((row, i) => { if (other.test(row)) add(id, i + 1); });
     if (!/claude-|gpt-|dall-e|whisper-1|tts-1|\bo[134]\b/.test(text)) continue;
-    for (const m of [...modelsIn(text), ...openaiIn(text)]) { const guards = m.state === 'off' || m.state === 'soon' ? guarded(text, m.lines) : []; for (const line of m.lines) add(m.id, line, guards.includes(line) && { guardrail: true }); }
+    for (const m of [...modelsIn(text), ...openaiIn(text, undefined, live && (k => live.has(k) || (/^gpt-\d(\.\d+)?(-|$)/.test(k) && !/[A-Z_]/.test(k))))]) { const guards = m.state === 'off' || m.state === 'soon' ? guarded(text, m.lines) : []; for (const line of m.lines) add(m.id, line, guards.includes(line) && { guardrail: true }); }
   }
   const unsaid = [...quiet.values()].filter(u => !u.maybe || !chosen);
-  const rank = { off: 0, wrong: 1, other: 2, soon: 3, unknown: 4, on: 5 }, test = p => TESTS.test(p.file);
-  return { files, models: [...by].map(([id, places]) => ({ ...(/claude/.test(id) ? statusOf(id) : /^gemini-|^text-embedding-004$/.test(id) ? { ...geminiStatus(id, undefined, cloud.has(id)), ...(cloud.has(id) && { place: 'Google Cloud' }) } : openaiStatus(id)), places: places.sort((a, b) => test(a) - test(b)) })).sort((a, b) => rank[a.state] - rank[b.state] || b.places.length - a.places.length), ...(unsaid.length ? { unnamed: unsaid } : {}), ...(old.length ? { behind: old.sort((a, b) => test(a) - test(b)) } : {}), ...(settings.length ? { settings: settings.sort((a, b) => test(a) - test(b)) } : {}), ...(unsigned.length ? { unsigned } : {}) };
+  for (const u of unsaid) { const date = live?.get(u.model); if (date) Object.assign(u, { date, state: Date.parse(date) <= Date.now() ? 'off' : 'soon' }); }
+  const rank = { off: 0, wrong: 1, unlisted: 1, other: 2, soon: 3, unknown: 4, on: 5 }, test = p => TESTS.test(p.file);
+  return { files, models: [...by].map(([id, places]) => ({ ...(/claude/.test(id) ? statusOf(id) : /^gemini-|^text-embedding-004$/.test(id) ? { ...geminiStatus(id, undefined, cloud.has(id)), ...(cloud.has(id) && { place: 'Google Cloud' }) } : live ? asked(id, live) : openaiStatus(id)), places: places.sort((a, b) => test(a) - test(b)) })).sort((a, b) => rank[a.state] - rank[b.state] || b.places.length - a.places.length), ...(unsaid.length ? { unnamed: unsaid } : {}), ...(old.length ? { behind: old.sort((a, b) => test(a) - test(b)) } : {}), ...(settings.length ? { settings: settings.sort((a, b) => test(a) - test(b)) } : {}), ...(unsigned.length ? { unsigned } : {}) };
 }
 // `just-api models --openrouter`: the names of a project against OpenRouter's public list. The list is loaded; of your files only names that are not on it are asked for.
 async function get(url) {
@@ -72,13 +83,24 @@ export async function router({ dir = '.', days, json, docs, fail, log = console.
 A name in your code can also belong to another service, such as Hugging Face. A line with "just-api: ok" is left out.
 Does your agent work as well on another model? just-api run --from openrouter:<old> --to openrouter:<new>`);
 }
-const HEAD = { off: 'Switched off', wrong: 'No model has this name', other: 'Another model answers under this name', soon: 'Will be switched off', unknown: 'Not in our list', on: 'Served' };
+// OpenAI's list of models, with the end date of each. OpenAI gets the key and nothing of your project.
+export async function openaiList(fail) {
+  const key = process.env.OPENAI_API_KEY, base = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''), host = new URL(base).host;
+  if (!key) return fail('--openai reads the end dates from OpenAI itself. For that it needs your key in OPENAI_API_KEY.');
+  let r, data; try { r = await fetch(base + '/models', { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20000) }); data = r.ok ? (await r.json()).data : null; } catch (e) { return fail(`Could not read the list of models at ${host}: ${e.cause?.message || e.message}`); }
+  if (r.status === 401 || r.status === 403) return fail(`${host} answered ${r.status} for the key in OPENAI_API_KEY. A restricted key needs the right to read the list of models.`);
+  if (!r.ok || !Array.isArray(data)) return fail(`Could not read the list of models at ${host}: it answered ${r.status}.`);
+  if (!data.some(m => m && 'shutdown_date' in m)) return fail(`The list of models at ${host} gives no end dates. --openai works with OpenAI's own address only.`);
+  return new Map(data.filter(m => typeof m?.id === 'string').map(m => [m.id, /^\d{4}-\d{2}-\d{2}/.test(m.shutdown_date) ? m.shutdown_date.slice(0, 10) : null]));
+}
+const HEAD = { off: 'Switched off', wrong: 'No model has this name', unlisted: "Not in OpenAI's list for your key", other: 'Another model answers under this name', soon: 'Will be switched off', unknown: 'Not in our list', on: 'Served' };
 
-export function models({ dir = '.', days, json, docs, fail, log = console.log }) {
+export async function models({ dir = '.', days, json, docs, openai, fail, log = console.log }) {
   const root = resolve(dir), n = days === undefined ? null : Number(days);
   if (!existsSync(root) || !statSync(root).isDirectory()) return fail(`There is no folder ${root}.`);
   if (n !== null && !(n >= 0)) return fail('--days takes a number, for example --days 60.');
-  const r = modelsOf(root, { docs }), late = r.models.filter(m => m.state === 'off' || m.state === 'wrong' || m.state === 'other' || (m.state === 'soon' && n !== null && Date.parse(m.date) - Date.now() <= n * 864e5));
+  const live = openai ? await openaiList(fail) : undefined; if (openai && !live) return;
+  const r = modelsOf(root, { docs, live }), late = r.models.filter(m => m.state === 'off' || m.state === 'wrong' || m.state === 'unlisted' || m.state === 'other' || (m.state === 'soon' && n !== null && Date.parse(m.date) - Date.now() <= n * 864e5));
   const quiet = r.unnamed ?? [], due = quiet.filter(u => !u.maybe && (u.state === 'off' || (n !== null && Date.parse(u.date) - Date.now() <= n * 864e5)));
   if (n !== null && (late.length || due.length)) process.exitCode = 1;
   if (json) return log(JSON.stringify(r, null, 2));
@@ -103,7 +125,7 @@ export function models({ dir = '.', days, json, docs, fail, log = console.log })
   if (old.length) log(`\nLooks at the model's name, and knows GPT-5 but not GPT-6\n  With gpt-6-luna such a place sends what an old model takes, for example max_tokens, and the API refuses it.\n  Tools need one more step: ${NAMES}`);
   for (const b of old.slice(0, 12)) log(`\n  ${b.file}:${b.line}\n      ${b.code.slice(0, 200)}${b.fix ? `\n   -> ${b.fix.slice(0, 220)}` : ''}${b.minimal ? '\n      GPT-5.1 and everything after it refuses the effort minimal. Send none there.' : ''}`);
   if (old.length > 12) log(`\n  and ${old.length - 12} more. All of them: just-api models --json`);
-  log(`\nRead ${r.files} files. Dates from ${READ}, for Gemini from ${GREAD}. For Claude on each platform: https://just-api.ai/claude-model-not-found
+  log(`\nRead ${r.files} files. ${live ? `OpenAI's dates come from its own list of ${live.size} models, read now with your key. The others are from ${READ}` : `Dates from ${READ}`}, for Gemini from ${GREAD}. For Claude on each platform: https://just-api.ai/claude-model-not-found
 For OpenAI, where Azure and gateways can have other dates: https://just-api.ai/gpt-4o-gpt-4-1-shutdown
 For Gemini, and for Gemini on Google Cloud: ${GEMINI}
 A search by pattern: price lists and comments are found too, and names that your code puts together stay unseen. A line with "just-api: ok" is left out.${docs ? '' : '\nTo read Markdown files too, which your users may copy from: just-api models --docs'}

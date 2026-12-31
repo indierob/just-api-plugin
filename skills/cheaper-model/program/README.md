@@ -254,6 +254,8 @@ And it finds places that look at the model's name and know GPT-5 but not GPT-6, 
 
 `--days 60` ends with exit code 1 if a model is switched off or will be within 60 days, so an automatic check can stop there. A line with the comment `just-api: ok` is left out. `--json` prints the list as data. `--docs` reads your Markdown files (`.md`, `.mdx`, `.rst`) too: an example in a manual that names a switched-off model fails for everybody who copies it.
 
+`--openai` takes OpenAI's end dates from its own list of models, now, with the key in `OPENAI_API_KEY`. So the check also knows what OpenAI announced after this version came out, and it names models that the list does not have. OpenAI gets the key and nothing of your project. A workflow for GitHub that looks every Monday: https://just-api.ai/openai-model-has-been-deprecated#next
+
 **Let it write the change:**
 
 ```
