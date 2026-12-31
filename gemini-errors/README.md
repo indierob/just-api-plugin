@@ -1,6 +1,6 @@
 # Gemini errors since another model answers for `gemini-2.5-flash` and `gemini-2.5-pro`
 
-Since 1 December 2026 the Gemini API passes the old names on: `gemini-3.5-flash-lite` answers for `gemini-2.5-flash`, and `gemini-3.8-flash` for `gemini-2.5-pro` ([Google's list](https://aistudio.google.com/docs/deprecations)). There is no error for that. But the new models want things that 2.5 did not, so code that nobody touched can stop. This is about keys from Google AI Studio. Google Cloud has [dates of its own](https://just-api.ai/gemini-2-5-flash-no-longer-available).
+Since 1 December 2026 the Gemini API passes the old names on: `gemini-3.5-flash-lite` answers for `gemini-2.5-flash`, and `gemini-3.8-flash` for `gemini-2.5-pro` ([Google's list](https://aistudio.google.com/docs/deprecations)). There is no error for that. But the new models want things that 2.5 did not, so code that nobody touched can stop. This is about keys from Google AI Studio. Google Cloud passes nothing on and has [dates and errors of its own](#google-cloud-publisher-model-was-not-found).
 
 | Error | When | What to do |
 | --- | --- | --- |
@@ -9,6 +9,7 @@ Since 1 December 2026 the Gemini API passes the old names on: `gemini-3.5-flash-
 | `Requests ending with a model turn are not supported.` | 400 when you start the answer yourself, for example with `{` to get JSON | End with a user turn, and use a response schema |
 | `Thinking budget does not map to any valid thinking level.` | 400 for some values of `thinking_budget`, for example 0 | `thinking_level`. 3.5 Flash-Lite takes `minimal`, 3.8 Flash starts at `low` |
 | `Malformed_Function_Call` | The prompt asks for XML or YAML text before each tool call | Give the model a tool for its notes |
+| `Publisher model … was not found or your project does not have access to it.` | 404 on Google Cloud (Vertex AI), since 20 October 2026 for Gemini 2.5 in new projects, and for the new models in `us-central1` | [A new name and another location](#google-cloud-publisher-model-was-not-found) |
 | No error, but `temperature` and `top_p` do nothing | The new models ignore them, with status 200 | Say in the system instruction how fixed the answer must be |
 
 ## Missing thought_signature
@@ -51,6 +52,22 @@ messages.append(message)             # not a new dict with id and name only
 ```
 
 The same with streaming, several calls at once, calls that another model made, and a box that checks your request, your packages or your n8n workflow: [the whole page](https://just-api.ai/gemini-missing-thought-signature).
+
+## Google Cloud: Publisher model was not found
+
+Two causes, one text:
+
+1. **Gemini 2.5 is closed for your project.** Since 20 October 2026 that is so for new projects, and for those that did not call the model between 22 July and 20 October. The others can go on until 28 January 2027 with 2.5 Flash-Lite and until 31 March 2027 with 2.5 Flash and 2.5 Pro. Google wrote these dates to its customers ([quoted here](https://github.com/dimagi/open-chat-studio/issues/4509)), its public list has only the 20 October.
+2. **The new model is not in your location.** No text model after 2.5 is served in `us-central1`. `gemini-3.8-flash` and `gemini-3.5-flash-lite` are in `global`, `us`, `eu` and very few regions ([Google's table](https://docs.cloud.google.com/gemini/platform/resources/locations)).
+
+```python
+client = genai.Client(vertexai=True, project="…",
+                      location="global")   # or "us", "eu"
+```
+
+LiteLLM, Pydantic AI and LangChain's `ChatVertexAI` ask `us-central1` when you name no location. The google-genai packages ask `global`. If you build the address yourself: for `global` it is `https://aiplatform.googleapis.com`, and a host that starts with `global-` does not exist.
+
+[Which model is served where, and a box that reads the error](https://just-api.ai/gemini-2-5-flash-no-longer-available#cloud).
 
 ## It runs. Is the answer still right?
 

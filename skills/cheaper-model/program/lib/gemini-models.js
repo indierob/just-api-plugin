@@ -32,8 +32,21 @@ off 2025-11-18 gemini-3.6-flash gemini-2.5-flash-preview-05-20
 off 2025-11-14 gemini-nano-banana-3 gemini-2.0-flash-preview-image-generation`.split('\n').map(l => l.split(' '));
 const END = new Map(T.flatMap(([kind, date, use, ...names]) => names.map(n => [n, { kind, date, use }])));
 const SERVED = new Set('gemini-helium gemini-4-neon gemini-4-hydrogen gemini-4-carbon gemini-3.8-flash gemini-3.6-flash gemini-3.5-flash-lite gemini-3.1-pro-preview gemini-3-flash-preview gemini-2.5-flash-lite gemini-embedding-2 gemini-embedding-001 gemini-live-1 gemini-4-live gemini-3.8-live gemini-3.8-flash-tts gemini-3.8-flash-lite-tts gemini-omni-1.2-flash gemini-nano-banana-3 gemini-nano-banana-2.1 gemini-3-pro-image gemini-3.1-flash-image gemini-3.1-flash-lite-image'.split(' '));
-// Google Cloud (Vertex AI, now the Gemini platform): the same names end there on other days, and nothing is passed on.
-const CLOUD = new Map([['gemini-2.5-pro', ['2026-10-20', 'gemini-3.8-flash']], ['gemini-2.5-flash', ['2026-10-20', 'gemini-3.5-flash-lite']], ['gemini-2.5-flash-lite', ['2026-10-20', 'gemini-3.5-flash-lite']], ['gemini-3.6-flash', ['2027-01-28', 'gemini-4-hydrogen']], ['gemini-3.7-flash', ['2027-01-28', 'gemini-4-hydrogen']], ['gemini-2.0-flash', ['2026-06-01', 'gemini-3.5-flash-lite']], ['gemini-2.0-flash-lite', ['2026-06-01', 'gemini-3.5-flash-lite']]]);
+// Google Cloud (Vertex AI, now the Gemini platform): the same names end there on other days, and nothing is passed on. [end, Google's replacement or '', closed to new projects since]
+// The list says 20 October 2026 for the 2.5 models. Google's notice to customers lets projects go on that used them in the three months before: https://github.com/dimagi/open-chat-studio/issues/4509
+const CLOUD = new Map([['gemini-2.5-pro', ['2027-03-31', 'gemini-3.8-flash', '2026-10-20']], ['gemini-2.5-flash', ['2027-03-31', 'gemini-3.5-flash-lite', '2026-10-20']], ['gemini-2.5-flash-lite', ['2027-01-28', 'gemini-3.5-flash-lite', '2026-10-20']], ['gemini-3.6-flash', ['2027-01-28', 'gemini-4-hydrogen']], ['gemini-3.7-flash', ['2027-01-28', 'gemini-4-hydrogen']], ['gemini-2.5-flash-image', ['2027-03-15', 'gemini-3.1-flash-lite-image']], ['text-embedding-004', ['2027-04-01', '']], ['gemini-2.0-flash', ['2026-06-01', 'gemini-3.5-flash-lite']], ['gemini-2.0-flash-lite', ['2026-06-01', 'gemini-3.5-flash-lite']]]);
+// Where Google Cloud serves the newer models. No single region of the United States serves the ones for text. Its table of 25 December 2026:
+export const PLACES = 'https://docs.cloud.google.com/gemini/platform/resources/locations', CLOUDPAGE = PAGE + '#cloud';
+const AT = new Map(Object.entries({
+  'gemini-helium': 'global us', 'gemini-4-neon': 'global us eu', 'gemini-4-hydrogen': 'global us eu', 'gemini-4-carbon': 'global us eu', 'gemini-4-argon': 'global us eu europe-west2 asia-southeast1',
+  'gemini-3.8-flash': 'global us eu northamerica-northeast1 asia-northeast1', 'gemini-3.7-flash': 'global us eu', 'gemini-3.6-flash': 'global us eu', 'gemini-3.5-flash-lite': 'global us eu asia-south1',
+  'gemini-3.5-flash': 'global us eu northamerica-northeast1 europe-west2 europe-west3 asia-south1 asia-southeast1 asia-northeast1 australia-southeast1',
+  'gemini-3.1-flash-lite': 'global us eu', 'gemini-3.1-pro-preview': 'global', 'gemini-3-flash-preview': 'global', 'gemini-embedding-2': 'global us eu', 'gemini-omni-1.2-flash': 'global', 'gemini-3.8-live': 'us eu us-central1 asia-south1',
+  'gemini-embedding-001': 'us-west1 us-west4 us-central1 us-east1 us-east4 us-east5 us-south1 northamerica-northeast1 southamerica-east1 europe-west2 europe-west1 europe-west4 europe-west6 europe-west3 europe-north1 europe-central2 europe-west8 europe-southwest1 europe-west9 asia-south1 asia-southeast1 asia-east2 asia-east1 asia-northeast1 australia-southeast1 asia-northeast3 me-west1 me-central1 me-central2',
+  'gemini-3.1-flash-image': 'global us eu', 'gemini-3.1-flash-lite-image': 'global', 'gemini-3-pro-image': 'global', 'gemini-nano-banana-3': 'global', 'gemini-nano-banana-2.1': 'global',
+}).map(([k, v]) => [k, v.split(' ')]));
+const and = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0], ticks = a => a.map(x => `\`${x}\``), served = a => a.length > 12 ? 'single regions such as `us-central1` and `europe-west1`' : and(ticks(a));
+export const placesOf = id => AT.get(baseOf(id)) || AT.get(baseOf(id).replace(/-001$/, '')) || null;
 export const day = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const baseOf = id => String(id ?? '').replace(/^.*[/]/, '').replace(/[.-]+$/, '');
 // { id, name, state: 'other' | 'off' | 'soon' | 'on' | 'unknown', date, use, say }
@@ -41,7 +54,8 @@ export function geminiStatus(id, now = Date.now(), cloud = false) {
   const name = baseOf(id);
   if (cloud) {
     const c = CLOUD.get(name.replace(/-001$/, '')); if (!c) return { id, name, state: SERVED.has(name) || END.has(name) ? 'on' : 'unknown', say: `We know no end date on Google Cloud (${READ}).` };
-    const off = Date.parse(c[0]) <= now; return { id, name, state: off ? 'off' : 'soon', date: c[0], use: c[1], say: `Its retirement date on Google Cloud ${off ? 'was' : 'is'} ${day(c[0])}.` };
+    const off = Date.parse(c[0]) <= now, shut = !off && c[2] && Date.parse(c[2]) <= now;
+    return { id, name, state: off ? 'off' : 'soon', date: c[0], use: c[1], ...(shut ? { closed: c[2] } : {}), say: shut ? `On Google Cloud it is closed since ${day(c[2])} for new projects and for those that had not used it in the three months before: they get a 404. For the others Google's notice names ${day(c[0])}.` : `Its retirement date on Google Cloud ${off ? 'was' : 'is'} ${day(c[0])}.` };
   }
   const e = END.get(name);
   if (!e) return SERVED.has(name) ? { id, name, state: 'on', say: 'Served, with no end date yet.' } : { id, name, state: 'unknown', say: `Not in our list of ${READ}.` };
@@ -61,6 +75,26 @@ export function geminiIn(text, now) { // every Gemini model of our list that a t
   const rank = { off: 0, other: 1, soon: 2, on: 3 };
   return [...by].map(([id, lines]) => ({ ...geminiStatus(id, now, cloud), lines })).sort((a, b) => rank[a.state] - rank[b.state]);
 }
+// Where a text sends its requests on Google Cloud: [{ place, line }]. Regions of AWS look different (us-east-1).
+const SPOT = '(global|us|eu|(?:us|europe|asia|australia|northamerica|southamerica|me|africa)-[a-z]+\\d+)', WHERE = [new RegExp(`\\blocations/${SPOT}/`, 'g'), new RegExp(`//${SPOT}-aiplatform\\.googleapis`, 'g'), new RegExp(`aiplatform\\.${SPOT}\\.rep\\.googleapis`, 'g'), new RegExp(`(?:location|region)["'\`]?\\s*(?::\\s*(?:str|string|Optional\\[str\\])(?:\\s*\\|\\s*None)?\\s*=|[:=]|,|\\|\\||\\?\\?|\\bor\\b)\\s*["'\`]?${SPOT}(?![\\w-])`, 'gi')];
+export function placesIn(text) {
+  const src = String(text ?? ''), got = new Map(); if (!onCloud(src)) return [];
+  for (const re of WHERE) for (const m of src.matchAll(re)) { const line = src.slice(0, m.index).split('\n').length; got.set(m[1].toLowerCase() + line, { place: m[1].toLowerCase(), line }); }
+  return [...got.values()].sort((a, b) => a.line - b.line);
+}
+// The 404 of Google Cloud, read from its text: { model, place, publisher, why, say, use }
+export function cloudRefusal(text, now = Date.now()) {
+  const src = String(text ?? ''), m = /Publisher model\s+[`'"\\]*(?:[^`'"\s]*?\/(?=(?:locations|publishers|models)\/))?(?:locations\/([\w-]+)\/)?(?:publishers\/([\w-]+)\/)?(?:models\/)?([\w][\w.@-]+)[`'"\\]*\s+was not found/i.exec(src) || /(?:locations\/([\w-]+)\/)?(?:publishers\/([\w-]+)\/)?models\/([\w.@-]+)[`'"\\]*\s+was not found or your project/i.exec(src);
+  if (!m) return null;
+  const place = m[1] || null, publisher = m[2] || 'google', model = m[3], s = geminiStatus(model, now, true), at = placesOf(model), r = (why, say, use = '') => ({ model, place, publisher, why, say, use });
+  if (publisher !== 'google' && /^gemini-/.test(model)) return r('publisher', `The address says \`publishers/${publisher}\`. For Gemini it is \`publishers/google\`.`);
+  if (publisher !== 'google') return r('partner', `\`${model}\` is a model of a partner (${publisher}), not of Google. It has to be enabled for your project in Model Garden, and it is served in few locations.${/^claude/.test(model) ? ' Some Claude models are switched off there too: https://just-api.ai/claude-model-not-found' : ''}`);
+  if (s.state === 'off' || s.closed) return r('retired', s.closed ? `Google closed \`${model}\` on ${day(s.closed)} for new projects and for those that had not used it in the three months before. Your key and your project are fine.` : `\`${model}\` is off on Google Cloud since ${day(s.date)}.`, s.use);
+  if (at && place && !at.includes(place)) return r('place', `Google does not serve \`${model}\` in \`${place}\`. It is served in ${served(at)}.`);
+  if (at) return r('access', `Google's table lists \`${model}\`${place ? ` in \`${place}\`` : ', but not in every location'}. ${place ? 'So look at the project: is it the right one, and is the Vertex AI API enabled there?' : `It is served in ${served(at)}.`}`);
+  if (END.has(model) || SERVED.has(model) || /-latest$/.test(model)) return r('other', `We do not find \`${model}\` in Google Cloud's table. It is a name of the Gemini API, with a key from Google AI Studio.`);
+  return r('unknown', `We do not find \`${model}\` in Google Cloud's table of models. It may be off there, or the name has a typing mistake.`);
+}
 // The rules of 3.5 Flash, 3.5 Flash-Lite, 3.6, 3.7, 3.8 and Gemini 4. The rest still takes the old settings.
 const strict = name => /^gemini-(3\.[5-8]-flash|4-|helium)/.test(name) && !/tts|live|image/.test(name);
 const answers = (id, now, cloud) => { const s = geminiStatus(id, now, cloud); return s.state === 'other' || s.state === 'off' ? s.use : s.name; };
@@ -78,7 +112,7 @@ export function geminiPrice(id, now = Date.now()) {
   const s = geminiStatus(id, now), name = s.state === 'other' ? s.use : s.name;
   return /^gemini-3\.[68]-flash$/.test(name) ? (Date.parse(UP) <= now ? [1.5, 7.5, 0.15] : [0.75, 3.75, 0.075]) : PRICES[name] || null;
 }
-// { cloud, models, late, look: [{ lines, say, does }], request?: { body, changes, notes } }
+// { cloud, models, late, look: [{ lines, say, does }], refused?, request?: { body, changes, notes } }
 export function geminiCheck(text, now = Date.now()) {
   const src = String(text ?? ''), cloud = onCloud(src), models = geminiIn(src, now), late = models.filter(m => m.state !== 'on'), runs = models.map(m => answers(m.id, now, cloud)), look = [];
   let json; try { json = JSON.parse(src); } catch { /* code */ }
@@ -87,7 +121,15 @@ export function geminiCheck(text, now = Date.now()) {
     const rows = src.split('\n');
     for (const r of RULES) { if (r.only && !runs.some(n => r.only.test(n))) continue; const lines = rows.flatMap((l, i) => r.re.test(l) && !/^\s*(#|\/\/|\*)/.test(l) ? [i + 1] : []); if (lines.length) look.push({ lines, does: r.does, say: r.say }); }
   }
-  return { cloud, models, late, look, ...(body ? { request: toNew(body, runs.find(strict)) } : {}) };
+  if (cloud && !body) {
+    const names = [...new Set(models.flatMap(m => m.state === 'off' || m.closed ? [m.use] : [m.name]))].filter(n => AT.has(n)), spots = placesIn(src), by = new Map();
+    for (const { place, line } of spots) { const no = names.filter(n => !AT.get(n).includes(place)); if (no.length) by.set(place, { no, lines: [...(by.get(place)?.lines ?? []), line] }); }
+    for (const [place, { no, lines }] of by) look.push({ lines, does: 'absent', say: `Google does not serve ${and(ticks(no))} in \`${place}\`: a 404. ${no.length > 1 ? 'All of them are' : 'It is'} served in ${and(ticks(no.map(n => AT.get(n)).reduce((a, b) => a.filter(x => b.includes(x)))))}.` });
+    const rows = src.split('\n'), bare = names.length && !/["'`]global["'`]/.test(src) ? rows.flatMap((l, i) => /(?:\}|%s|["'`]\s*\+\s*["'`])-aiplatform\.googleapis\.com/.test(l) && !/^\s*(#|\/\/|\*)/.test(l) ? [i + 1] : []) : [];
+    if (bare.length) look.push({ lines: bare, does: 'address', say: 'With `global` this address does not exist. There it is `https://aiplatform.googleapis.com`, without a location in front. For `us` and `eu` Google documents `https://aiplatform.us.rep.googleapis.com` and `https://aiplatform.eu.rep.googleapis.com`.' });
+  }
+  const refused = cloudRefusal(src, now);
+  return { cloud, models, late, look, ...(refused ? { refused } : {}), ...(body ? { request: toNew(body, runs.find(strict)) } : {}) };
 }
 // A generateContent request, rewritten so that a model from 3.5 Flash on takes it. The model is in the address, so it can be missing in the body.
 export function toNew(request, model = '') {
