@@ -57,6 +57,10 @@ Your agent lives in a builder? There is a page for each: [n8n](https://just-api.
 
 Since 1 December 2026 Google lets `gemini-3.5-flash-lite` answer for `gemini-2.5-flash`, and `gemini-3.8-flash` for `gemini-2.5-pro`, without an error. Agents with tools can stop with `Function call is missing a thought_signature`. [The errors, the library versions that are concerned, and the code](https://github.com/indierob/just-api-plugin/tree/main/gemini-errors).
 
+## Errors of the Claude API
+
+[64 messages, what causes them and what to change](https://github.com/indierob/just-api-plugin/tree/main/claude-errors), with the ones that come after a move to Opus 5.6 or Sonnet 5.6 first.
+
 ## Testing an agent
 
 For an agent, Claude reads its prompt and tools from your code, drafts a test, shows you the tasks with their right outcomes, and asks before it starts a run. The program in this plugin then runs every task on both models against a simulated copy of your tools. Your real tools and APIs are never called.
