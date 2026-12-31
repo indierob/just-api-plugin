@@ -7,11 +7,14 @@ import { modelsIn, READ, statusOf } from './status.js';
 import { behind, day, GUARDS, guarded, NAMES, openaiIn, openaiStatus, unnamed } from './openai-models.js';
 import { geminiCheck, geminiStatus, PAGE as GEMINI, READ as GREAD } from './gemini-models.js';
 import { LIST, ONE, routerCheck } from './openrouter.js';
+import { lost } from './signature.js';
+
+const SIGN = 'https://just-api.ai/gemini-missing-thought-signature', GEM = /gemini|generativelanguage|generateContent|google\.genai|google-genai/i;
 
 const TESTS = /(^|\/)(__tests__|tests?|spec|fixtures|docs|examples?)\/|[._](test|spec)\.|\.(mdx?|rst)$/i; // These come last in the list of places.
 const DOCS = /\.(mdx?|rst)$/i;
 export function modelsOf(dir, { docs = false } = {}) { // [{ id, state, …, places: [{ file, line }] }]
-  const by = new Map(), quiet = new Map(), old = [], settings = [], cloud = new Set(); let files = 0, chosen = false;
+  const by = new Map(), quiet = new Map(), old = [], settings = [], unsigned = [], cloud = new Set(); let files = 0, chosen = false;
   for (const file of filesOf(dir)) {
     if (SKIP.test(file) || !(readable(file) || (docs && DOCS.test(file)))) continue;
     const path = join(dir, file); let text; try { if (!statSync(path).isFile() || statSync(path).size > 1e6) continue; text = readFileSync(path, 'utf8'); } catch { continue; }
@@ -21,6 +24,7 @@ export function modelsOf(dir, { docs = false } = {}) { // [{ id, state, …, pla
     for (const u of unnamed(text)) for (const line of u.lines) if (!/just-api: ok/.test(rows[line - 1])) { const k = u.by + u.call; if (!quiet.has(k)) quiet.set(k, { by: u.by, call: u.call, model: u.model, state: u.state, date: u.date, ...(u.page ? { page: u.page } : {}), ...(u.maybe ? { maybe: true } : {}), places: [] }); quiet.get(k).places.push({ file, line }); }
     for (const b of behind(text)) if (!/just-api: ok/.test(rows[b.line - 1])) old.push({ file, ...b });
     const add = (id, line, more) => { if (/just-api: ok/.test(rows[line - 1])) return; if (!by.has(id)) by.set(id, []); by.get(id).push({ file, line, ...more }); };
+    if (GEM.test(text) && !TESTS.test(file)) for (const l of lost(text)) if (!/just-api: ok/.test(rows[l.line - 1])) unsigned.push({ file, ...l });
     if (/gemini-|text-embedding-004|genai/.test(text)) {
       const g = geminiCheck(text); for (const m of g.models) { if (g.cloud) cloud.add(m.id); for (const line of m.lines) add(m.id, line); }
       if (!/\b(gpt-\d|claude-|mistral|llama-)/i.test(text)) for (const l of g.look) for (const line of l.lines) if (!/just-api: ok/.test(rows[line - 1])) settings.push({ file, line, does: l.does, say: l.say });
@@ -30,7 +34,7 @@ export function modelsOf(dir, { docs = false } = {}) { // [{ id, state, …, pla
   }
   const unsaid = [...quiet.values()].filter(u => !u.maybe || !chosen);
   const rank = { off: 0, wrong: 1, other: 2, soon: 3, unknown: 4, on: 5 }, test = p => TESTS.test(p.file);
-  return { files, models: [...by].map(([id, places]) => ({ ...(/claude/.test(id) ? statusOf(id) : /^gemini-|^text-embedding-004$/.test(id) ? { ...geminiStatus(id, undefined, cloud.has(id)), ...(cloud.has(id) && { place: 'Google Cloud' }) } : openaiStatus(id)), places: places.sort((a, b) => test(a) - test(b)) })).sort((a, b) => rank[a.state] - rank[b.state] || b.places.length - a.places.length), ...(unsaid.length ? { unnamed: unsaid } : {}), ...(old.length ? { behind: old.sort((a, b) => test(a) - test(b)) } : {}), ...(settings.length ? { settings: settings.sort((a, b) => test(a) - test(b)) } : {}) };
+  return { files, models: [...by].map(([id, places]) => ({ ...(/claude/.test(id) ? statusOf(id) : /^gemini-|^text-embedding-004$/.test(id) ? { ...geminiStatus(id, undefined, cloud.has(id)), ...(cloud.has(id) && { place: 'Google Cloud' }) } : openaiStatus(id)), places: places.sort((a, b) => test(a) - test(b)) })).sort((a, b) => rank[a.state] - rank[b.state] || b.places.length - a.places.length), ...(unsaid.length ? { unnamed: unsaid } : {}), ...(old.length ? { behind: old.sort((a, b) => test(a) - test(b)) } : {}), ...(settings.length ? { settings: settings.sort((a, b) => test(a) - test(b)) } : {}), ...(unsigned.length ? { unsigned } : {}) };
 }
 // `just-api models --openrouter`: the names of a project against OpenRouter's public list. The list is loaded; of your files only names that are not on it are asked for.
 async function get(url) {
@@ -79,7 +83,7 @@ export function models({ dir = '.', days, json, docs, fail, log = console.log })
   if (n !== null && (late.length || due.length)) process.exitCode = 1;
   if (json) return log(JSON.stringify(r, null, 2));
   const old = r.behind ?? [];
-  if (!r.models.length && !quiet.length && !old.length) return log(`Read ${r.files} files in ${root}. None of them names a Claude, OpenAI or Gemini model.`);
+  if (!r.models.length && !quiet.length && !old.length && !r.unsigned) return log(`Read ${r.files} files in ${root}. None of them names a Claude, OpenAI or Gemini model.`);
   if (quiet.length) log('\nNo model named, so the library picks one');
   for (const u of quiet) log(`  ${u.by}, ${u.call}\n      ${u.maybe ? 'If no model is set elsewhere, it' : 'It'} asks for ${u.model}, ${u.state === 'off' ? 'off since' : 'which stops on'} ${day(u.date)}. ${u.page ? `A new name alone is refused: ${u.page}` : 'Name a model there, for example gpt-6-luna.'}\n      ${u.places.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', ')}${u.places.length > 3 ? ` and ${u.places.length - 3} more` : ''}`);
   let was; for (const m of r.models) {
@@ -88,6 +92,9 @@ export function models({ dir = '.', days, json, docs, fail, log = console.log })
     log(`  ${m.id}${m.state === 'on' && m.place !== 'gateway' ? '' : `\n      ${m.say.replace(/`/g, '')}${m.use && (m.state === 'off' || m.state === 'soon') ? ` Use ${m.use}${m.page ? `, in another way: ${m.page}` : '.'}` : ''}`}\n      ${at}${more > 0 ? ` and ${more} more` : ''}`);
     const g = m.places.filter(p => p.guardrail); if (g.length) log(`      A guardrail asks this model in ${g.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', ')}. When it is off, such a check\n      can let every question through without an error: ${GUARDS}`);
   }
+  const bare = r.unsigned ?? [];
+  if (bare.length) log(`\nMay lose the signature of Gemini's function calls\n  Since 1 December 2026 Gemini 3 models answer under gemini-2.5-flash and gemini-2.5-pro too. They refuse the request\n  after a tool call when the call comes back without its signature: 400 "missing a thought_signature". ${SIGN}`);
+  for (const say of new Set(bare.map(s => s.say))) { const at = bare.filter(s => s.say === say).map(s => `${s.file}:${s.line}`); log(`\n  ${at.slice(0, 5).join(', ')}${at.length > 5 ? ` and ${at.length - 5} more (just-api models --json)` : ''}\n      ${say.replace(/`/g, '')}`); }
   const set = r.settings ?? [];
   if (set.length) log(`\nSettings that newer Gemini models ignore or refuse\n  Gemini 2.5 took them, and the models that answer in its place do not: ${GEMINI}`);
   for (const say of new Set(set.map(s => s.say))) { const at = set.filter(s => s.say === say).map(s => `${s.file}:${s.line}`); log(`\n  ${at.slice(0, 5).join(', ')}${at.length > 5 ? ` and ${at.length - 5} more (just-api models --json)` : ''}\n      ${say.replace(/`/g, '')}`); }
