@@ -254,6 +254,21 @@ And it finds places that look at the model's name and know GPT-5 but not GPT-6, 
 
 `--days 60` ends with exit code 1 if a model is switched off or will be within 60 days, so an automatic check can stop there. A line with the comment `just-api: ok` is left out. `--json` prints the list as data. `--docs` reads your Markdown files (`.md`, `.mdx`, `.rst`) too: an example in a manual that names a switched-off model fails for everybody who copies it.
 
+**Let it write the change:**
+
+```
+just-api models --fix
+just-api models --fix --write
+```
+
+The first command shows each call to an OpenAI model that is off or ends soon, with the new name and the settings that go with it. The second one writes them into your files. GPT-3.5, GPT-4, GPT-4o and GPT-4.1 become GPT-6 Luna with the reasoning effort `none`, because they did not reason either. GPT-5 and o3 become the model that OpenAI names. `max_tokens` becomes `max_completion_tokens`, and what the new model refuses goes out: `stop`, `n` and the two penalties.
+
+It follows the model name to the constant, the default of a function or `os.getenv("MODEL", "gpt-4o")` in the same file. A name is changed for all its calls or for none. It reads Python, JavaScript, TypeScript and notebooks, and knows the libraries of OpenAI, LangChain, LlamaIndex, LiteLLM, the Vercel AI SDK, Pydantic AI and the OpenAI Agents SDK. In a notebook only the lines of the call are written again.
+
+What it leaves, it lists with the reason: Azure and other addresses, comparisons with a model name, price lists, calls whose settings come from another file, and libraries that need the change in another place, with that change. It also says when your requirements pin a release that does not know the new settings: openai before 1.58.0, langchain-openai before 0.3. A line with `just-api: ok` stays as it is.
+
+Looking is free. Without a license it writes five files per run. The new model gives other answers even with the same settings, so test your agent afterwards.
+
 **With OpenRouter:** `just-api models --openrouter` compares the names in your files, such as `openai/gpt-4.1-mini`, with OpenRouter's public list. It shows which are no longer there, which have an end date, and what could take their place. `--days 30` ends with exit code 1 here too. It loads the list from openrouter.ai and asks there for names that are not on it. Nothing else of your files is sent.
 
 The dates were read on 28 December 2026. A Claude model that is newer than the list is shown as “Not in our list”. An OpenAI name that the list does not know is left out.

@@ -107,5 +107,5 @@ export function models({ dir = '.', days, json, docs, fail, log = console.log })
 For OpenAI, where Azure and gateways can have other dates: https://just-api.ai/gpt-4o-gpt-4-1-shutdown
 For Gemini, and for Gemini on Google Cloud: ${GEMINI}
 A search by pattern: price lists and comments are found too, and names that your code puts together stay unseen. A line with "just-api: ok" is left out.${docs ? '' : '\nTo read Markdown files too, which your users may copy from: just-api models --docs'}
-A new name alone is often not enough. What else to change for Claude: just-api migrate. For OpenAI and Gemini, see the pages above.`);
+A new name alone is often not enough. ${late.some(m => /^(gpt-\d|chatgpt|o\d)/.test(m.id)) || r.models.some(m => m.state === 'soon' && /^gpt-4/.test(m.id)) ? 'Let the program write the OpenAI calls for you, with their settings: just-api models --fix\n' : ''}What else to change for Claude: just-api migrate. For OpenAI and Gemini, see the pages above.`);
 }

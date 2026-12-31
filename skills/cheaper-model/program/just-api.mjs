@@ -16,6 +16,7 @@ import { commits } from './lib/commits.mjs';
 import { improve } from './lib/improve.mjs';
 import { migrate } from './lib/migrate.mjs';
 import { models, router } from './lib/models.mjs';
+import { change } from './lib/change.mjs';
 import { workflows } from './lib/workflows.mjs';
 import { history } from './lib/conversation.mjs';
 import { explain } from './lib/explain.mjs';
@@ -77,6 +78,8 @@ const HELP = `Just API ${VERSION}
   just-api models [folder]          every Claude, OpenAI and Gemini model your project names, and until when it is served. Claude on
                                     Amazon Bedrock, Google Cloud and Microsoft Foundry too. Changes nothing, calls no model.
                                     Also: code that looks at the model's name and knows GPT-5 but not GPT-6
+       --fix      writes GPT-6 into your code in place of the OpenAI models that end, with the settings that it needs.
+                  Python, JavaScript, TypeScript and notebooks. Shows first, and changes files only with --write
        --days 60  ends with exit code 1 if one is switched off or will be within 60 days  --json
        --docs     reads Markdown files too, because people copy your examples
        --openrouter  the names of OpenRouter, compared with its public list: gone, going, and what could take their place
@@ -119,7 +122,7 @@ const HELP = `Just API ${VERSION}
 
 The test file defaults to just-api.json. You need Node 20 or later and Claude Code, signed in or with ANTHROPIC_API_KEY.
 For OpenAI models you need OPENAI_API_KEY instead, for Gemini GEMINI_API_KEY, for models at OpenRouter OPENROUTER_API_KEY.
-Without a license, a run covers the first 2 tasks of your test, 2 commits or 2 bugs. Licenses: https://just-api.ai/runner`;
+Without a license, a run covers the first 2 tasks of your test, 2 commits, 2 bugs or 5 corrected files. Licenses: https://just-api.ai/runner`;
 // What to say when a run stops at the free limit. A machine whose free key has ended is not offered another.
 const needs = l => 'need a license, $99 once: https://just-api.ai/runner' + (l.why ? '' : '\nOr take the limit away for 14 days, free and without an account: just-api trial');
 const FREE = 2, KEY_FILE = join(homedir(), '.just-api-license'), KEY = /^txn_[a-z0-9]{26}$/;
@@ -380,7 +383,7 @@ async function cmdTrial() {
   try { a = await (await fetch('https://just-api.ai/api/license', { method: 'POST', headers: { 'user-agent': 'just-api' }, signal: AbortSignal.timeout(8000) })).json(); } catch { /* said below */ }
   if (!KEY.test(a?.key || '')) fail('just-api.ai did not answer. Try again in a minute, or write to hello@just-api.ai.');
   writeFileSync(KEY_FILE, a.key + '\n', { mode: 0o600 });
-  console.log(`Done. Until ${a.until} every task, commit and bug runs without a limit.\nAfter that the first ${FREE} stay free, and a license for your company costs $99 once: https://just-api.ai/runner`);
+  console.log(`Done. Until ${a.until} every task, commit, bug and file runs without a limit.\nAfter that the first ${FREE} stay free, and a license for your company costs $99 once: https://just-api.ai/runner`);
 }
 
 // ---------- commands ----------
@@ -637,6 +640,7 @@ else if (command === 'explain') explain({ argv: argv.slice(1), flag, fail });
 else if (command === 'history') history({ argv: argv.slice(1), flag, fail });
 else if (command === 'migrate') migrate({ dir: plain[0], to: flag('to'), json: argv.includes('--json'), fail });
 else if (command === 'models' && argv.includes('--openrouter')) await router({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), docs: argv.includes('--docs'), fail });
+else if (command === 'models' && (argv.includes('--fix') || argv.includes('--write'))) await change({ dir: plain[0], write: argv.includes('--write'), json: argv.includes('--json'), licensed, needs, fail });
 else if (command === 'models') models({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), docs: argv.includes('--docs'), fail });
 else if (command === 'n8n') workflows({ paths: plain, out: flag('out'), older: argv.includes('--older'), calendar: argv.includes('--calendar'), json: argv.includes('--json'), fail });
 else if (command === 'accept') cmdAccept(file);

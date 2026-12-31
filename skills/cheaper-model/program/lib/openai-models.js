@@ -134,7 +134,7 @@ export function unnamed(text, now) { // [{ by, call, model, lines, state, date, 
 }
 
 // A request for a model that reasons, such as gpt-5: OpenAI's own replacement. With tools in Chat Completions only GPT-6 Luna is left, without reasoning.
-const QUICK = /^(gpt-3\.5-turbo|gpt-4|gpt-4-turbo|gpt-4\.1-nano)$/, THINKS = /^(gpt-5|gpt-5-mini|gpt-5\.1|o1|o3|o3-mini|o4-mini)$/;
+const QUICK = /^(gpt-3\.5-turbo|gpt-4|gpt-4-turbo|chatgpt-4o-latest|gpt-4\.1-nano)(-\d{4}(-\d{2}-\d{2})?|-preview|-\d{4}-preview)?$/, THINKS = /^(gpt-5|gpt-5-mini|gpt-5\.1|o1|o3|o3-mini|o4-mini)$/;
 export function toCurrent(request, now) {
   const was = baseOf(request.model), { state, use } = openaiStatus(request.model, now); if (state === 'on' || !use) return null;
   const chat = Array.isArray(request.messages), tools = !!(request.tools?.length || request.functions?.length);
