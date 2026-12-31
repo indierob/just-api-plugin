@@ -53,6 +53,10 @@ Save the answers of the old model while OpenAI still has it, and compare the new
 
 Your agent lives in a builder? There is a page for each: [n8n](https://just-api.ai/n8n-gpt-4o-shutdown) (and [a workflow that finds all affected steps](https://github.com/indierob/just-api-plugin/tree/main/n8n) inside your n8n), [Make](https://just-api.ai/make-gpt-4o-shutdown), [Zapier](https://just-api.ai/zapier-gpt-4o-shutdown), [Bubble and FlutterFlow](https://just-api.ai/bubble-gpt-4o-shutdown), [Dify](https://just-api.ai/dify-gpt-4o-shutdown), [Flowise](https://just-api.ai/flowise-gpt-4o-shutdown), [Azure OpenAI](https://just-api.ai/azure-gpt-4o-retirement), [other agent platforms](https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms).
 
+## Gemini 2.5: another model answers since December
+
+Since 1 December 2026 Google lets `gemini-3.5-flash-lite` answer for `gemini-2.5-flash`, and `gemini-3.8-flash` for `gemini-2.5-pro`, without an error. Agents with tools can stop with `Function call is missing a thought_signature`. [The errors, the library versions that are concerned, and the code](https://github.com/indierob/just-api-plugin/tree/main/gemini-errors).
+
 ## Testing an agent
 
 For an agent, Claude reads its prompt and tools from your code, drafts a test, shows you the tasks with their right outcomes, and asks before it starts a run. The program in this plugin then runs every task on both models against a simulated copy of your tools. Your real tools and APIs are never called.
