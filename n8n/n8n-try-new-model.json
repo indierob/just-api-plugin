@@ -4,8 +4,8 @@
     {
       "parameters": {
         "width": 720,
-        "height": 700,
-        "content": "### How it works\nFor everyone whose n8n workflows use OpenAI. GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini stop on 14 January 2027. Does the new model still answer what the rest of your workflow expects?\n\nYou need no test cases for that, because n8n has them: each past run holds the question and the answer of the old model. This workflow\n1. finds all steps with a model that is off or ends soon,\n2. takes their questions and answers from past runs and saves them in a file,\n3. sends the same questions to the new model,\n4. says for each step how many answers are the same, and what is different.\n\n**Agents with tools** are compared move by move: does the new model make the same next call? No tool is run, so nothing is booked or sent twice.\n\nIt also works after the old model is gone, as long as your n8n still has the runs.\n\n### Setup\n1. In n8n, open Settings, **n8n API**, and create a key. Scopes: `workflow:list`, `workflow:read`, `execution:list`, `execution:read`. n8n Cloud has no API during the free trial.\n2. Choose this credential in **All workflows** and in **Its past runs**, with your address, for example `https://your-n8n.example.com/api/v1`.\n3. Choose your OpenAI credential in **Ask the new model**.\n4. Run it, and open **Save the comparison**.\n\nThe questions go only to OpenAI, where the old model got them too. They can hold data of your customers, and so do the two files. Tested with n8n 1.123, 2.50 and 3.8.\n\n### Customization\n- Another model: change `new_model` in **Settings**. If it cannot switch the reasoning off, leave `reasoning_effort` empty. GPT-6 Luna takes tools here only with `none`.\n- Connect Slack, Telegram or email after **Write one message**.\n\nHow to repair the steps: https://just-api.ai/n8n-gpt-4o-shutdown"
+        "height": 780,
+        "content": "### How it works\nFor everyone whose n8n workflows use OpenAI. GPT-4o, GPT-4o mini, GPT-4.1 and GPT-4.1 mini stop on 14 January 2027. Does the new model still answer what the rest of your workflow expects?\n\n**Try it first:** import it and run it. Four invented questions show the report: one answer stays the same, one says it in other words, two would stop a later step. No credential needed.\n\nThen it uses your own questions, because each past run in n8n holds the question and the old answer. It\n1. finds all steps with a model that is off or ends soon,\n2. saves their questions and answers in a file,\n3. sends the same questions to the new model,\n4. says for each step what is the same, what differs, and what to check.\n\n**Agents with tools** are compared move by move. No tool is run, so nothing is booked or sent twice.\n\n### Setup\n1. In n8n, open Settings, **n8n API**, and create a key. Scopes: `workflow:list`, `workflow:read`, `execution:list`, `execution:read`. n8n Cloud has no API during the free trial.\n2. Choose it in **All workflows** and **Its past runs**, with your address, for example `https://your-n8n.example.com/api/v1`.\n3. Choose your OpenAI credential in **Ask the new model**.\n4. In **Settings**, set `try_the_example` to false. Run it, and open **Save the comparison**.\n\nThe questions go only to OpenAI. They can hold data of your customers, and so do the files. Tested with n8n 1.123, 2.50 and 3.8.\n\n### Customization\n- Another model: change `new_model`. If it cannot switch the reasoning off, leave `reasoning_effort` empty. With tools, GPT-6 Luna needs `none`.\n- Connect Slack, Telegram or email after **Write one message**.\n\nHow to repair the steps: https://just-api.ai/n8n-gpt-4o-shutdown"
       },
       "id": "try-0",
       "name": "How to use it",
@@ -18,9 +18,9 @@
     },
     {
       "parameters": {
-        "width": 420,
-        "height": 700,
-        "content": "## 1. Start and settings\nRun it by hand, or let it look every Monday.\n\nChoose the new model, how many past runs to read in each workflow, and how many questions of each step to try.",
+        "width": 640,
+        "height": 780,
+        "content": "## 1. Start, settings, example\nThe first run shows a built-in example with invented answers. It needs no credential.\n\nThen set `try_the_example` to false. In **Settings** you also choose the new model, how many past runs to read and how many questions to try.",
         "color": 7
       },
       "id": "try-1",
@@ -35,7 +35,7 @@
     {
       "parameters": {
         "width": 660,
-        "height": 700,
+        "height": 780,
         "content": "## 2. Find the steps with an old model\nReads every workflow through the n8n API and compares each OpenAI step with OpenAI’s dates. Your workflows are not changed.",
         "color": 7
       },
@@ -44,14 +44,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        380,
+        600,
         -300
       ]
     },
     {
       "parameters": {
         "width": 880,
-        "height": 700,
+        "height": 780,
         "content": "## 3. Take questions and answers from past runs\nEach saved run holds question and answer. n8n deletes past runs, so keep the file. For an agent with tools, each call is a question too. Steps with pictures are left out.",
         "color": 7
       },
@@ -60,14 +60,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1060,
+        1280,
         -300
       ]
     },
     {
       "parameters": {
         "width": 660,
-        "height": 700,
+        "height": 780,
         "content": "## 4. Ask the new model the same\nSame prompt, same settings, same tools, five questions a second. Then each answer is compared: the same, other words, or different. No tool is run.",
         "color": 7
       },
@@ -76,15 +76,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1960,
+        2180,
         -300
       ]
     },
     {
       "parameters": {
         "width": 460,
-        "height": 700,
-        "content": "## 5. Report\nA table with old and new answers side by side, and one text for your chat or email.",
+        "height": 780,
+        "content": "## 5. Report\nA table to download: old and new answer side by side, what differs, and what to check before you switch. And one text for your chat or email.",
         "color": 7
       },
       "id": "try-5",
@@ -92,7 +92,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2640,
+        2860,
         -300
       ]
     },
@@ -134,6 +134,12 @@
       "parameters": {
         "assignments": {
           "assignments": [
+            {
+              "id": "try_the_example",
+              "name": "try_the_example",
+              "value": true,
+              "type": "boolean"
+            },
             {
               "id": "new_model",
               "name": "new_model",
@@ -185,6 +191,55 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "example",
+              "leftValue": "={{ $json.try_the_example }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "try-23",
+      "name": "Use the example?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        420,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Four invented questions with an old and a new answer, so that you can see the report first. Nothing is read, and nothing is sent.\nconst sort = 'Sort the message. Answer with one word: refund, delivery or other.', order = 'Read the order. Answer in JSON with customer, item and quantity.', reply = 'Answer the customer in one or two sentences.';\nconst row = (workflow, step, system, user, old, now) => ({ json: { example: { workflow, workflow_id: workflow, step, model: 'old model (example)', asked: '', messages: [{ role: 'system', content: system }, { role: 'user', content: user }], answers: [old], settings: {}, body: { model: 'new model (example)' } }, choices: [{ message: { content: now } }] } });\nreturn [\n  row('Example: support inbox', 'Sort the message', sort, 'The lamp arrived broken. I want my money back.', 'refund', 'Refund.'),\n  row('Example: support inbox', 'Sort the message', sort, 'The courier says my parcel went back to you. Can you send it again?', 'delivery', 'other'),\n  row('Example: support inbox', 'Write a reply', reply, 'Can I still change the color of my lamp?', 'Yes, you can change the color until we send the lamp. Which color would you like?', 'Of course! Tell us the color you want, and we will change it as long as the lamp is still here.'),\n  row('Example: orders by mail', 'Read the order', order, 'Please send 12 desk lamps to the Example Hotel.', '{\"customer\":\"Example Hotel\",\"item\":\"desk lamp\",\"quantity\":12}', '{\"customer\":\"Example Hotel\",\"item\":\"desk lamp\",\"quantity\":\"12 pieces\"}'),\n];"
+      },
+      "id": "try-24",
+      "name": "Built-in example",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        290
+      ]
+    },
+    {
+      "parameters": {
         "resource": "workflow",
         "operation": "getAll",
         "returnAll": true,
@@ -196,7 +251,7 @@
       "type": "n8n-nodes-base.n8n",
       "typeVersion": 1,
       "position": [
-        440,
+        660,
         60
       ],
       "retryOnFail": true
@@ -212,7 +267,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        660,
+        880,
         60
       ]
     },
@@ -246,7 +301,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        880,
+        1100,
         60
       ]
     },
@@ -262,7 +317,7 @@
       "type": "n8n-nodes-base.convertToFile",
       "typeVersion": 1.1,
       "position": [
-        1120,
+        1340,
         -110
       ]
     },
@@ -277,7 +332,7 @@
       "type": "n8n-nodes-base.removeDuplicates",
       "typeVersion": 1.1,
       "position": [
-        1120,
+        1340,
         60
       ]
     },
@@ -305,7 +360,7 @@
       "type": "n8n-nodes-base.n8n",
       "typeVersion": 1,
       "position": [
-        1320,
+        1540,
         60
       ],
       "retryOnFail": true,
@@ -322,7 +377,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1520,
+        1740,
         60
       ]
     },
@@ -356,7 +411,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1740,
+        1960,
         60
       ]
     },
@@ -374,7 +429,7 @@
       "type": "n8n-nodes-base.convertToFile",
       "typeVersion": 1.1,
       "position": [
-        2020,
+        2240,
         -110
       ]
     },
@@ -389,7 +444,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2020,
+        2240,
         60
       ]
     },
@@ -417,7 +472,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2230,
+        2450,
         60
       ],
       "onError": "continueRegularOutput"
@@ -426,15 +481,15 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// Is the new answer the same? Words in another order are for you to read. Another label, number or field is a difference.\nconst asked = $('Questions for the new model').all(), plain = s => s.toLowerCase().replace(/[*_`\"“”'‘’]/g, '').replace(/\\s+/g, ' ').trim().replace(/[.!;:,]+$/, '');\nconst json = s => { try { const v = JSON.parse(s.replace(/^\\s*```(?:json)?\\s*|\\s*```\\s*$/g, '')); return v && typeof v === 'object' ? v : null; } catch { return null; } };\nconst short = s => s.length <= 60 && !s.trim().includes('\\n'), numbers = s => [...new Set(s.replace(/(?<!\\d[ \\t]?)(^|[\\s([\"':=]|[€$£¥])[-−–]([€$£¥]?)(?=\\d)/gm, '$1$2~').match(/~?\\d+(?:[.,:/-]\\d+)*/g) ?? [])].map(n => n.replace('~', '-')), leaves = (v, at = '') => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => leaves(x, at ? `${at}.${k}` : k)) : [[at, String(v)]]);\nfunction look(a, b) {\n  if (plain(a) === plain(b)) return ['same', ''];\n  const x = json(a), y = json(b);\n  if (x && !y) return ['different', 'The old answer was JSON, the new one is not.'];\n  if (x) {\n    const p = new Map(leaves(x)), q = new Map(leaves(y)), all = [...new Set([...p.keys(), ...q.keys()])].filter(k => plain(p.get(k) ?? '') !== plain(q.get(k) ?? '') || p.has(k) !== q.has(k));\n    return !all.length ? ['same', ''] : [all.some(k => !p.has(k) || !q.has(k) || look(p.get(k), q.get(k))[0] === 'different') ? 'different' : 'read it', all.map(k => `${k}: ${q.has(k) ? q.get(k).slice(0, 80) : 'missing'} instead of ${p.has(k) ? p.get(k).slice(0, 80) : 'nothing'}`).slice(0, 5).join('; ')];\n  }\n  if (short(a) && short(b)) return ['different', `${b.trim()} instead of ${a.trim()}`];\n  const lost = numbers(a).filter(n => !numbers(b).includes(n)), more = numbers(b).filter(n => !numbers(a).includes(n));\n  return lost.length || more.length ? ['different', [lost.length && `Numbers missing: ${lost.slice(0, 5).join(', ')}.`, more.length && `New numbers: ${more.slice(0, 5).join(', ')}.`].filter(Boolean).join(' ')] : ['read it', 'Other words.'];\n}\n// An agent's next move is a call or an answer. The same tool with the same values is the same move. A text for a search may use other words.\nconst tidy = a => { try { return JSON.stringify(JSON.parse(a)); } catch { return JSON.stringify({ not_json: a }); } }, move = s => { const list = s.split('\\n').map(l => l.match(/^([\\w-]+)\\((\\{.*\\})\\)$/)); try { return list.every(Boolean) ? list.map(m => ({ name: m[1], args: JSON.parse(m[2]) })) : null; } catch { return null; } }, words = s => plain(s).split(' ').length;\nfunction step(a, b) {\n  const x = move(a), y = move(b), names = l => l.map(c => c.name).sort().join(', ');\n  if (!x || !y) return x ? ['different', `Answers, and does not call ${names(x)}.`] : y ? ['different', `Calls ${names(y)}, and does not answer yet.`] : look(a, b);\n  if (names(x) !== names(y)) return ['different', `Calls ${names(y)} instead of ${names(x)}.`];\n  const sorted = l => l.map(c => ({ ...c, all: leaves(c.args).sort().join() })).sort((p, q) => (p.name + p.all < q.name + q.all ? -1 : 1)), two = sorted(y), why = []; let far = false;\n  sorted(x).forEach((c, i) => { const p = new Map(leaves(c.args)), q = new Map(leaves(two[i].args));\n    for (const k of new Set([...p.keys(), ...q.keys()])) { const [o, n] = [p.get(k), q.get(k)]; if (p.has(k) && q.has(k) && plain(o) === plain(n)) continue;\n      if (!p.has(k) || !q.has(k) || words(o) < 3 || words(n) < 3 || numbers(o).join() !== numbers(n).join()) far = true; why.push(`${c.name}, ${k}: ${q.has(k) ? n.slice(0, 80) : 'missing'} instead of ${p.has(k) ? o.slice(0, 80) : 'nothing'}`); } });\n  return why.length ? [far ? 'different' : 'read it', why.slice(0, 5).join('; ')] : ['same', ''];\n}\nreturn $input.all().map(({ json: r, pairedItem }, i) => {\n  const q = asked[pairedItem?.item ?? i].json, said = r.choices?.[0]?.message, called = q.tools && said?.tool_calls?.length && said.tool_calls.map(c => `${c.function.name}(${tidy(c.function.arguments)})`).join('\\n'), answer = called || said?.content, judge = q.tools ? step : look, unsure = q.answers.length > 1 && judge(...q.answers)[0] === 'different';\n  let result, why; if (typeof answer !== 'string' || !answer.trim()) [result, why] = ['no answer', String(r.error?.message ?? r.error?.description ?? r.error ?? r.choices?.[0]?.finish_reason ?? 'empty').slice(0, 300)];\n  else [result, why] = q.answers.map(a => judge(a, answer)).sort((a, b) => ['same', 'read it', 'different'].indexOf(a[0]) - ['same', 'read it', 'different'].indexOf(b[0]))[0];\n  if (unsure) why = `${why} The old model gave two different answers to this question.`.trim();\n  return { json: { workflow: q.workflow, step: q.step, result, what_differs: why, question: q.messages.findLast(m => m.role === 'user').content + (q.messages.at(-1).role === 'tool' ? `\\n[then ${q.messages.slice(q.messages.findLastIndex(m => m.role === 'user')).flatMap(m => m.tool_calls ?? []).map(c => c.function.name).join(', ')}]` : ''), old_answer: q.answers[0], new_answer: answer ?? '', old_model: q.model, new_model: q.body.model, asked: q.asked, workflow_id: q.workflow_id, agent: Boolean(q.tools) }, pairedItem: { item: i } };\n});"
+        "jsCode": "// Is the new answer the same? Words in another order are for you to read. Another label, number or field is a difference.\nconst example = $input.first()?.json.example, asked = example ? $input.all().map(i => ({ json: i.json.example })) : $('Questions for the new model').all(), plain = s => s.toLowerCase().replace(/[*_`\"“”'‘’]/g, '').replace(/\\s+/g, ' ').trim().replace(/[.!;:,]+$/, '');\nconst json = s => { try { const v = JSON.parse(s.replace(/^\\s*```(?:json)?\\s*|\\s*```\\s*$/g, '')); return v && typeof v === 'object' ? v : null; } catch { return null; } };\nconst short = s => s.length <= 60 && !s.trim().includes('\\n'), numbers = s => [...new Set(s.replace(/(?<!\\d[ \\t]?)(^|[\\s([\"':=]|[€$£¥])[-−–]([€$£¥]?)(?=\\d)/gm, '$1$2~').match(/~?\\d+(?:[.,:/-]\\d+)*/g) ?? [])].map(n => n.replace('~', '-')), leaves = (v, at = '') => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => leaves(x, at ? `${at}.${k}` : k)) : [[at, String(v)]]);\nfunction look(a, b) {\n  if (plain(a) === plain(b)) return ['same', ''];\n  const x = json(a), y = json(b);\n  if (x && !y) return ['different', 'The old answer was JSON, the new one is not.'];\n  if (x) {\n    const p = new Map(leaves(x)), q = new Map(leaves(y)), all = [...new Set([...p.keys(), ...q.keys()])].filter(k => plain(p.get(k) ?? '') !== plain(q.get(k) ?? '') || p.has(k) !== q.has(k));\n    return !all.length ? ['same', ''] : [all.some(k => !p.has(k) || !q.has(k) || look(p.get(k), q.get(k))[0] === 'different') ? 'different' : 'read it', all.map(k => `${k}: ${q.has(k) ? q.get(k).slice(0, 80) : 'missing'} instead of ${p.has(k) ? p.get(k).slice(0, 80) : 'nothing'}`).slice(0, 5).join('; ')];\n  }\n  if (short(a) && short(b)) return ['different', `“${b.trim()}” instead of “${a.trim()}”`];\n  const lost = numbers(a).filter(n => !numbers(b).includes(n)), more = numbers(b).filter(n => !numbers(a).includes(n));\n  return lost.length || more.length ? ['different', [lost.length && `Numbers missing: ${lost.slice(0, 5).join(', ')}.`, more.length && `New numbers: ${more.slice(0, 5).join(', ')}.`].filter(Boolean).join(' ')] : ['read it', 'Other words.'];\n}\n// An agent's next move is a call or an answer. The same tool with the same values is the same move. A text for a search may use other words.\nconst tidy = a => { try { return JSON.stringify(JSON.parse(a)); } catch { return JSON.stringify({ not_json: a }); } }, move = s => { const list = s.split('\\n').map(l => l.match(/^([\\w-]+)\\((\\{.*\\})\\)$/)); try { return list.every(Boolean) ? list.map(m => ({ name: m[1], args: JSON.parse(m[2]) })) : null; } catch { return null; } }, words = s => plain(s).split(' ').length;\nfunction step(a, b) {\n  const x = move(a), y = move(b), names = l => l.map(c => c.name).sort().join(', ');\n  if (!x || !y) return x ? ['different', `Answers, and does not call ${names(x)}.`] : y ? ['different', `Calls ${names(y)}, and does not answer yet.`] : look(a, b);\n  if (names(x) !== names(y)) return ['different', `Calls ${names(y)} instead of ${names(x)}.`];\n  const sorted = l => l.map(c => ({ ...c, all: leaves(c.args).sort().join() })).sort((p, q) => (p.name + p.all < q.name + q.all ? -1 : 1)), two = sorted(y), why = []; let far = false;\n  sorted(x).forEach((c, i) => { const p = new Map(leaves(c.args)), q = new Map(leaves(two[i].args));\n    for (const k of new Set([...p.keys(), ...q.keys()])) { const [o, n] = [p.get(k), q.get(k)]; if (p.has(k) && q.has(k) && plain(o) === plain(n)) continue;\n      if (!p.has(k) || !q.has(k) || words(o) < 3 || words(n) < 3 || numbers(o).join() !== numbers(n).join()) far = true; why.push(`${c.name}, ${k}: ${q.has(k) ? n.slice(0, 80) : 'missing'} instead of ${p.has(k) ? o.slice(0, 80) : 'nothing'}`); } });\n  return why.length ? [far ? 'different' : 'read it', why.slice(0, 5).join('; ')] : ['same', ''];\n}\n// What to look at before you change the model in that step.\nconst CHECK = { agent: 'The agent does something else at this point. Read the question, and test the agent before you switch.', json: 'Look at the steps after this one that read these fields.', label: 'Look for a Switch, an IF or a filter after this step that expects the old word.', numbers: 'Check the numbers against the question.', words: 'No number differs. Read both answers once.', none: 'Read the error first: the new model may refuse a setting of this step.' };\nreturn $input.all().map(({ json: r, pairedItem }, i) => {\n  const q = asked[example ? i : pairedItem?.item ?? i].json, said = r.choices?.[0]?.message, called = q.tools && said?.tool_calls?.length && said.tool_calls.map(c => `${c.function.name}(${tidy(c.function.arguments)})`).join('\\n'), answer = called || said?.content, judge = q.tools ? step : look, unsure = q.answers.length > 1 && judge(...q.answers)[0] === 'different';\n  let result, why; if (typeof answer !== 'string' || !answer.trim()) [result, why] = ['no answer', String(r.error?.message ?? r.error?.description ?? r.error ?? r.choices?.[0]?.finish_reason ?? 'empty').slice(0, 300)];\n  else [result, why] = q.answers.map(a => judge(a, answer)).sort((a, b) => ['same', 'read it', 'different'].indexOf(a[0]) - ['same', 'read it', 'different'].indexOf(b[0]))[0];\n  const check = result === 'same' ? '' : CHECK[result === 'no answer' ? 'none' : result === 'read it' ? 'words' : q.tools ? 'agent' : json(q.answers[0]) ? 'json' : short(q.answers[0]) && short(answer) ? 'label' : 'numbers'];\n  if (unsure) why = `${why} The old model gave two different answers to this question.`.trim();\n  return { json: { workflow: q.workflow, step: q.step, result, what_differs: why, what_to_check: check, question: q.messages.findLast(m => m.role === 'user').content + (q.messages.at(-1).role === 'tool' ? `\\n[then ${q.messages.slice(q.messages.findLastIndex(m => m.role === 'user')).flatMap(m => m.tool_calls ?? []).map(c => c.function.name).join(', ')}]` : ''), old_answer: q.answers[0], new_answer: answer ?? '', old_model: q.model, new_model: q.body.model, asked: q.asked, workflow_id: q.workflow_id, agent: Boolean(q.tools), ...(example && { example: true }) }, pairedItem: { item: i } };\n});"
       },
       "id": "try-20",
       "name": "Same answer?",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2440,
-        60
+        2660,
+        230
       ]
     },
     {
@@ -449,23 +504,23 @@
       "type": "n8n-nodes-base.convertToFile",
       "typeVersion": 1.1,
       "position": [
-        2720,
-        60
+        2940,
+        130
       ]
     },
     {
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// One text for everything. Connect your chat or email step here and use {{ $json.text }}.\nconst rows = $('Steps with an old model').all().map(i => i.json), tried = $input.all().map(i => i.json).filter(r => r.result && r.question), count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`, SHOW = 20;\nconst line = r => `- ${r.workflow} / ${r.step}: ${r.model}, ${/^\\d/.test(r.stops) ? 'stops on ' : ''}${r.stops}${r.hides_the_error === 'no' ? '' : ' (the workflow would hide the error)'}`;\nconst steps = {}; for (const r of tried) (steps[`${r.workflow_id}|${r.step}`] ??= []).push(r);\nconst score = list => { const n = w => list.filter(r => r.result === w).length, no = list.find(r => r.result === 'no answer'); return `- ${list[0].workflow} / ${list[0].step}: ${n('same')} of ${list.length} the same${n('read it') ? `, ${n('read it')} in other words` : ''}${n('different') ? `, ${n('different')} different` : ''}${no ? `, ${n('no answer')} without an answer (${no.what_differs})` : ''}`; };\nconst left = rows.filter(r => !steps[`${r.id}|${r.step.replace(/ \\(switched off\\)$/, '')}`]);\nconst text = [\n  `${count(rows.length, 'step')} in ${count(new Set(rows.map(r => r.id)).size, 'workflow')} to look at, because of OpenAI models that end:`, ...rows.slice(0, SHOW).map(line), ...(rows.length > SHOW ? [`and ${rows.length - SHOW} more in the table`] : []), '',\n  ...(tried.length ? [`${tried[0].new_model} got ${count(tried.length, 'question')} from your past runs:`, ...Object.values(steps).map(score)] : ['The new model was not asked, because no past run holds a question and its answer.']),\n  ...(tried.length && left.length ? [`Not tried: ${left.slice(0, SHOW).map(r => `${r.workflow} / ${r.step}`).join(', ')}. No saved run, or the step works with pictures, with an output parser next to tools, or with a tool that n8n’s saved run does not describe, such as one from an MCP server.`] : []),\n  ...(tried.some(r => r.agent) ? ['With tools, each call is a question too: the new model sees what the old one saw up to there, and the text compares what it does next. No tool was run.'] : []),\n  ...(tried.length ? ['', 'n8n deletes past runs after some days. Keep the file of “Save the answers”.'] : []),\n].join('\\n');\nreturn [{ json: { text, steps: rows.length, tried: tried.length, different: tried.filter(r => r.result === 'different').length } }];"
+        "jsCode": "// One text for everything. Connect your chat or email step here and use {{ $json.text }}.\nconst example = $input.first()?.json.example, rows = example ? [] : $('Steps with an old model').all().map(i => i.json), tried = $input.all().map(i => i.json).filter(r => r.result && r.question), count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`, SHOW = 20;\nconst line = r => `- ${r.workflow} / ${r.step}: ${r.model}, ${/^\\d/.test(r.stops) ? 'stops on ' : ''}${r.stops}${r.hides_the_error === 'no' ? '' : ' (the workflow would hide the error)'}`;\nconst steps = {}; for (const r of tried) (steps[`${r.workflow_id}|${r.step}`] ??= []).push(r);\nconst score = list => { const n = w => list.filter(r => r.result === w).length, no = list.find(r => r.result === 'no answer'); return `- ${list[0].workflow} / ${list[0].step}: ${n('same')} of ${list.length} the same${n('read it') ? `, ${n('read it')} in other words` : ''}${n('different') ? `, ${n('different')} different` : ''}${no ? `, ${n('no answer')} without an answer (${no.what_differs})` : ''}`; };\nconst left = rows.filter(r => !steps[`${r.id}|${r.step.replace(/ \\(switched off\\)$/, '')}`]);\nconst checks = tried.filter(r => ['different', 'no answer'].includes(r.result)), first = [...new Map(checks.map(r => [`${r.workflow_id}|${r.step}|${r.what_to_check}`, r])).values()];\nconst text = [\n  ...(example ? ['This is the built-in example. Questions and answers are invented, nothing was read from your n8n and nothing was sent to OpenAI.', '', 'Same question, old and new answer:', ...Object.values(steps).map(score)] : [\n  `${count(rows.length, 'step')} in ${count(new Set(rows.map(r => r.id)).size, 'workflow')} to look at, because of OpenAI models that end:`, ...rows.slice(0, SHOW).map(line), ...(rows.length > SHOW ? [`and ${rows.length - SHOW} more in the table`] : []), '',\n  ...(tried.length ? [`${tried[0].new_model} got ${count(tried.length, 'question')} from your past runs:`, ...Object.values(steps).map(score)] : ['The new model was not asked, because no past run holds a question and its answer.'])]),\n  ...(tried.length && left.length ? [`Not tried: ${left.slice(0, SHOW).map(r => `${r.workflow} / ${r.step}`).join(', ')}. No saved run, or the step works with pictures, with an output parser next to tools, or with a tool that n8n’s saved run does not describe, such as one from an MCP server.`] : []),\n  ...(tried.some(r => r.agent) ? ['With tools, each call is a question too: the new model sees what the old one saw up to there, and the text compares what it does next. No tool was run.'] : []),\n  ...(first.length ? ['', 'Check before you switch:', ...first.slice(0, SHOW).map(r => `- ${r.workflow} / ${r.step}: ${r.what_differs.replace(/\\.$/, '')}. ${r.what_to_check}`), ...(first.length > SHOW ? [`and ${first.length - SHOW} more in the table`] : [])] : []),\n  ...(example ? ['', 'To try your own workflows, set try_the_example to false in “Settings” and follow the setup in the note.'] : []),\n  ...(tried.length && !example ? ['', 'n8n deletes past runs after some days. Keep the file of “Save the answers”.'] : []),\n].join('\\n');\nreturn [{ json: { text, steps: rows.length, tried: tried.length, different: tried.filter(r => r.result === 'different').length } }];"
       },
       "id": "try-22",
       "name": "Write one message",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2720,
-        230
+        2940,
+        330
       ]
     }
   ],
@@ -496,7 +551,36 @@
       "main": [
         [
           {
+            "node": "Use the example?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use the example?": {
+      "main": [
+        [
+          {
+            "node": "Built-in example",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "All workflows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Built-in example": {
+      "main": [
+        [
+          {
+            "node": "Same answer?",
             "type": "main",
             "index": 0
           }

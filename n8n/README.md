@@ -37,11 +37,12 @@ Free, and it runs on your machine.
 
 A workflow without an error can still sort a mail into the wrong folder. Your n8n has what you need to see that: each past run holds the question and the answer of the old model.
 
-[n8n-try-new-model.json](n8n-try-new-model.json) is a second workflow. It finds the steps on an old model, takes their questions and answers from past runs, sends the same questions to GPT-6 Luna (or another model) with your OpenAI key, and tells you for each step how many answers are the same. You get a table with old and new answers side by side, and a file with the old ones.
+[n8n-try-new-model.json](n8n-try-new-model.json) is a second workflow. It finds the steps on an old model, takes their questions and answers from past runs, sends the same questions to GPT-6 Luna (or another model) with your OpenAI key, and tells you for each step how many answers are the same. You get a table with old and new answers side by side, with what differs and what to check before you switch, and a file with the old ones.
 
-1. Paste it into a new workflow, as above. The n8n key needs the scopes `workflow:list`, `workflow:read`, `execution:list` and `execution:read`. Choose it in "All workflows" and in "Its past runs".
-2. Choose your OpenAI credential in "Ask the new model".
-3. For a first try, set `questions_per_step` to 2 in "Settings". Run it and open "Write one message".
+1. Paste it into a new workflow, as above, and run it once. A built-in example with four invented questions shows you the report. It needs no credential, reads nothing and sends nothing.
+2. The n8n key needs the scopes `workflow:list`, `workflow:read`, `execution:list` and `execution:read`. Choose it in "All workflows" and in "Its past runs".
+3. Choose your OpenAI credential in "Ask the new model".
+4. In "Settings", set `try_the_example` to false, and for a first try `questions_per_step` to 2. Run it and open "Write one message".
 
 It works after 14 January too, as long as n8n still has the runs. By default n8n deletes them [after 14 days](https://docs.n8n.io/deploy/host-n8n/configure-n8n/scaling/manage-execution-data). Steps with pictures are left out. It changes no workflow. The questions go only to OpenAI, and they can hold data of your customers.
 
