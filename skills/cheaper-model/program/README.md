@@ -67,9 +67,11 @@ The second line keeps what your agent does today, ten runs of each task. The thi
 
 - `openai:<model>` uses the Responses API. `chat:<model>` uses Chat Completions. A level can follow, as in `openai:gpt-6-luna:low`.
 - `OPENAI_BASE_URL` leads to another provider that speaks the same way. The program then knows no prices, shows no cost, and `--max-cost` does not stop these runs.
+- `gemini:<model>` asks Google's own API, for example `gemini:gemini-3.8-flash:medium`, with your `GEMINI_API_KEY`. It knows the prices, also those from 1 January 2027. Under some old names, such as `gemini-2.5-flash`, Google lets another model answer, and the report says which one did. Built after Google's documentation and tested against a stand-in, not yet with a real key.
 - `openrouter:<maker>/<model>` asks a model at OpenRouter, for example `openrouter:openai/gpt-4.1-mini` or `openrouter:google/gemini-3.8-flash:low`. It uses your `OPENROUTER_API_KEY`. OpenRouter says what each request cost, so the report shows costs and `--max-cost` works. Built after OpenRouter's documentation and tested against a stand-in, not yet with a real key.
 - `JUST_API_OPENAI_BODY='{"temperature":0}'` adds fields to every request, for what your own code sends as well. Some models refuse some fields.
 - Tools are sent with `"strict": false` unless your tool list says otherwise. Responses are not stored at OpenAI (`"store": false`).
+- `test` keeps the names of the models that answered. If the provider puts another model behind the same name later, it says so. For that, run `just-api test --always` once a week, because nothing has changed on your side.
 - `improve` can test OpenAI models, but Claude writes the new text. `bugs`, `commits`, `review` and `spend` are for Claude only.
 
 We tested this part against a server of our own that answers as OpenAI's documentation says, not yet with OpenAI's models. If something does not work with yours, write to hello@just-api.ai and we repair it.
@@ -242,9 +244,11 @@ A model decides which bugs count and which remarks name them, so read the remark
 just-api models
 ```
 
-It lists every Claude and OpenAI model in the files of the current folder, or of the folder you name, and says until when it answers. For Claude it knows the dates of the Claude API, Amazon Bedrock, Google Cloud and Microsoft Foundry, and it also lists names that never existed. For OpenAI it knows OpenAI’s own dates. Azure and gateways can have others. It changes nothing, calls no model and sends nothing. Free without a limit.
+It lists every Claude, OpenAI and Gemini model in the files of the current folder, or of the folder you name, and says until when it answers. For Claude it knows the dates of the Claude API, Amazon Bedrock, Google Cloud and Microsoft Foundry, and it also lists names that never existed. For OpenAI it knows OpenAI’s own dates. Azure and gateways can have others. It changes nothing, calls no model and sends nothing. Free without a limit.
 
 It also finds calls that name no model, because then the library picks one: `ChatOpenAI()` of LangChain and `OpenAI()` of LlamaIndex still ask for gpt-3.5-turbo, which has been off since 23 October 2026, and `openai.LLM()` of LiveKit Agents and `OpenAILLMService()` of Pipecat ask for gpt-4.1, which stops on 14 January 2027. Read from the requests of the releases of 28 December 2026.
+
+For Gemini it knows Google's dates, for the Gemini API and for Google Cloud, and the names under which another model answers. Where a newer model answers, it also lists the settings that this model ignores or refuses, such as `temperature` and `thinking_budget`. More on https://just-api.ai/gemini-2-5-flash-no-longer-available
 
 And it finds places that look at the model's name and know GPT-5 but not GPT-6, such as `model.startsWith("gpt-5")` or `/^(o\d|gpt-5)/`. There `gpt-6-luna` gets what GPT-4o took, for example `max_tokens`, and the API refuses it. The command prints the line that knows both. More on https://just-api.ai/gpt-6-reasoning-model-check
 

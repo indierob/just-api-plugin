@@ -191,9 +191,9 @@ export async function regress(file, cli) {
   const s = model && nameOf(model) ? statusOf(model) : null, notes = [], stops = [];
   if (s?.state === 'off' || s?.state === 'wrong') stops.push(s.say.replace(/`/g, ''));
   else if (s?.state === 'soon') notes.push(s.say.replace(/`/g, ''));
-  const life = isOpenAI(model) ? lifeOf(model) : null, gone = !agent && known?.model && (isOpenAI(known.model) ? lifeOf(known.model)?.off : statusOf(known.model).state === 'off'), usage = [model, known?.model].some(isOpenAI) ? 'Model usage' : 'Claude usage';
+  const life = isOpenAI(model) ? lifeOf(model) : null, gone = !agent && known?.model && (isOpenAI(known.model) ? lifeOf(known.model)?.off || lifeOf(known.model)?.moved : statusOf(known.model).state === 'off'), usage = [model, known?.model].some(isOpenAI) ? 'Model usage' : 'Claude usage';
   if (life) (life.off ? stops : notes).push(life.say);
-  if (gone && model !== known.model) notes.push(`${known.model} no longer answers, so only the runs you saved on ${known.date.slice(0, 10)} are compared.`);
+  if (gone && model !== known.model) notes.push(`${known.model} ${isOpenAI(known.model) && lifeOf(known.model)?.moved ? `is answered by ${lifeOf(known.model).next} now` : 'no longer answers'}, so only the runs you saved on ${known.date.slice(0, 10)} are compared.`);
   if (model) { const was = new Set(known ? faults(known, known.model) : []); for (const f of faults(test, model)) (was.has(f) || !known ? notes : stops).push(`The Claude API refuses a request with this tool. ${f}`); }
 
   let tasks = test.tasks, left = 0;
@@ -225,7 +225,7 @@ export async function regress(file, cli) {
     if (agent && !all.some(r => r.calls.length)) stop('Your program never called the copy of your API. It must use the address in the environment variable JUST_API_URL, or the MCP server in JUST_API_MCP_URL.');
     const ops = operations(test.source, test.rules), results = tasks.map(t => { const mine = all.filter(r => r.task === t.name && !r.error), expected = t.expected || agreed(t, mine); return { task: t.name, ...(t.expected ? {} : { expected }), right: expected ? mine.filter(r => !r.crash && extras(t, expected, r, ops)).length : 0, runs: mine.length }; });
     const costs = all.map(r => r.cost).filter(c => c != null);
-    writeFileSync(path, JSON.stringify({ made_with: `Just API ${VERSION}`, date: new Date().toISOString(), results, ...(costs.length && { cost_per_run: Number((costs.reduce((a, b) => a + b, 0) / costs.length).toPrecision(3)) }), ...raw }, null, 1) + '\n');
+    writeFileSync(path, JSON.stringify({ made_with: `Just API ${VERSION}`, date: new Date().toISOString(), results, ...(isOpenAI(model) && { served: answered(all) }), ...(costs.length && { cost_per_run: Number((costs.reduce((a, b) => a + b, 0) / costs.length).toPrecision(3)) }), ...raw }, null, 1) + '\n');
     console.log('');
     for (const r of results) console.log(`${String(r.right).padStart(3)}/${r.runs}  ${r.task}${r.expected === null ? '  The runs did not agree. Write the right outcome into the test file.' : ''}`);
     for (const t of tasks) { const e = t.expected || results.find(r => r.task === t.name).expected, bad = e && all.find(r => r.task === t.name && !r.error && (r.crash || !extras(t, e, r, ops))); if (bad) console.log(`\n${t.name}: ${bad.crash || why(t, e, bad).slice(0, 3).join(' ')}`); }
@@ -323,6 +323,8 @@ export async function regress(file, cli) {
   if (stopped) notes.push(`Stopped at $${spent.toFixed(2)}, before all runs were done. Raise --max-cost to finish.`);
   if (errors) notes.push(`${errors} ${errors === 1 ? 'run' : 'runs'} ended with an error and ${errors === 1 ? 'does' : 'do'} not count.`);
   for (const n of new Set(all.flatMap(r => r.notes))) notes.push(n);
+  const other = isOpenAI(model) && model === known.model && known.served?.length ? answered(all.filter(r => r.as === 'now')).filter(m => !known.served.includes(m)) : [];
+  if (other.length) notes.push(`${model} is the same name, but ${other.join(' and ')} answered now. When you accepted this version it was ${known.served.join(' and ')}.`);
   const bad = list.filter(x => FAILS.has(x.verdict)), doubt = list.filter(x => ['unclear', 'not steady', 'small'].includes(x.verdict)), exit = bad.length || (has('strict') && doubt.length) ? 1 : late ? 2 : 0;
   const n = list.length, w = list.filter(x => x.verdict === 'worse').length, z = list.filter(x => x.verdict === 'new, wrong').length;
   const headline = w ? `${w} of ${n} tasks got worse` : z ? `${z} new ${z === 1 ? 'task goes' : 'tasks go'} wrong` : late ? 'The test did not finish' : doubt.length ? `No task got clearly worse. ${doubt.length} ${doubt.length === 1 ? 'is' : 'are'} not right every time` : list.some(x => x.verdict === 'before') ? 'No task got worse' : `All ${n} tasks still go right`;
@@ -338,6 +340,7 @@ export async function regress(file, cli) {
   report(r);
 }
 
+const answered = runs => [...new Set(runs.filter(r => !r.error).flatMap(r => r.served ?? []))]; // the models that the provider says it used
 function causeLines(x) {
   if (!x.causes) return x.causes_skipped ? ['We looked for the cause on the first five tasks only.'] : [];
   if (!x.causes.length) return ['No single change explains it. Taking back one alone does not repair it.'];

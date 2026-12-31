@@ -1,13 +1,15 @@
 // One conversation with an OpenAI model, or with any model behind an address that speaks the same way.
 // "openai:gpt-6-luna" uses the Responses API, "chat:gpt-4.1" Chat Completions. A level can follow: "openai:gpt-6-luna:low".
 // "openrouter:openai/gpt-6-luna" asks OpenRouter, with OPENROUTER_API_KEY. It says itself what each request cost.
+// "gemini:gemini-3.8-flash" asks Google at its address for OpenAI's Chat Completions, with GEMINI_API_KEY.
 // OPENAI_API_KEY goes only to OPENAI_BASE_URL, or to api.openai.com. JUST_API_OPENAI_BODY='{"temperature":0}' adds fields to every request.
 import { day, openaiStatus } from './openai-models.js';
+import { geminiPrice, geminiStatus } from './gemini-models.js';
 
-const HOME = 'https://api.openai.com/v1', ROUTER = 'https://openrouter.ai/api/v1';
-export const isOpenAI = m => /^(openai|chat|openrouter):/.test(m || '');
+const HOME = 'https://api.openai.com/v1', ROUTER = 'https://openrouter.ai/api/v1', GOOGLE = 'https://generativelanguage.googleapis.com/v1beta/openai';
+export const isOpenAI = m => /^(openai|chat|openrouter|gemini):/.test(m || '');
 export function readModel(m) {
-  const [, way, id, effort] = m.match(/^(openai|chat|openrouter):(.*?)(?::(none|minimal|low|medium|high|xhigh|max))?$/);
+  const [, way, id, effort] = m.match(/^(openai|chat|openrouter|gemini):(.*?)(?::(none|minimal|low|medium|high|xhigh|max))?$/);
   return { way, id, effort };
 }
 
@@ -31,6 +33,11 @@ export function costOf(id, u) {
 
 // When OpenAI switches a model off, and what it recommends instead: openai-models.js.
 export function lifeOf(model, now) {
+  if (readModel(model).way === 'gemini') { // Google lets another model answer under some old names. "moved" says so.
+    const s = geminiStatus(readModel(model).id, now ? Date.parse(now) : undefined), off = s.state === 'off', moved = s.state === 'other';
+    if (!s.date) return null;
+    return { off, moved, day: day(s.date), next: s.use, say: moved ? `Google answers ${s.name} with ${s.use} since ${day(s.date)}, without an error. So these runs test ${s.use}.` : off ? `Google switched ${s.name} off on ${day(s.date)}. It recommends ${s.use}.` : `${s.say} It recommends ${s.use}. Save what your agent does today: afterwards there is nothing left to compare with.` };
+  }
   if (process.env.OPENAI_BASE_URL || readModel(model).way === 'openrouter') return null; // Azure, OpenRouter and others keep their own dates.
   const { state, name, date, use } = openaiStatus(readModel(model).id, now ? Date.parse(now) : undefined);
   if (!date) return null;
@@ -38,6 +45,7 @@ export function lifeOf(model, now) {
   return { off, day: on, next, say: off ? `OpenAI switched ${name} off on ${on}. It recommends ${next}.` : `OpenAI switches ${name} off on ${on} and recommends ${next}. Save what your agent does today: afterwards there is nothing left to compare with.` };
 }
 
+const ofGoogle = (id, u) => { const p = geminiPrice(id); return p && (u.input * p[0] + u.output * p[1] + u.read * p[2]) / 1e6; };
 const wait = ms => new Promise(ok => setTimeout(ok, ms));
 async function post(url, key, body, until) {
   for (let attempt = 0; ; attempt++) {
@@ -54,7 +62,7 @@ async function post(url, key, body, until) {
     }
     let j; try { j = JSON.parse(text); } catch { j = null; }
     if (r.ok && j) return j;
-    const why = j?.error?.message || text.slice(0, 200);
+    const why = (Array.isArray(j) ? j[0] : j)?.error?.message || text.slice(0, 200);
     if ((r.status === 429 && j?.error?.code !== 'insufficient_quota') || r.status >= 500) if (attempt < 5) { await wait(Math.min(30000, 1000 * Number(r.headers.get('retry-after')) || 1000 * 2 ** attempt)); continue; }
     throw new Error(`${new URL(url).host} answered ${r.status}: ${why}`);
   }
@@ -62,8 +70,9 @@ async function post(url, key, body, until) {
 
 // Gives the same kind of result as Claude Code does, so that the rest of the program need not know who answered.
 export async function talk({ model, system, input, tools = [], call, timeout = 240000, turns = 40 }) {
-  const { way, id, effort } = readModel(model), router = way === 'openrouter', until = Date.now() + timeout;
-  const base = ((router ? process.env.OPENROUTER_BASE_URL || ROUTER : process.env.OPENAI_BASE_URL) || HOME).replace(/\/+$/, ''), key = router ? process.env.OPENROUTER_API_KEY : process.env.OPENAI_API_KEY;
+  const { way, id, effort } = readModel(model), router = way === 'openrouter', google = way === 'gemini', until = Date.now() + timeout;
+  const base = ((google ? process.env.GEMINI_BASE_URL || GOOGLE : router ? process.env.OPENROUTER_BASE_URL || ROUTER : process.env.OPENAI_BASE_URL) || HOME).replace(/\/+$/, ''), key = google ? process.env.GEMINI_API_KEY : router ? process.env.OPENROUTER_API_KEY : process.env.OPENAI_API_KEY;
+  if (!key && base === GOOGLE) return { is_error: true, result: 'GEMINI_API_KEY is not set. Create a key at https://aistudio.google.com/api-keys' };
   if (!key && base === ROUTER) return { is_error: true, result: 'OPENROUTER_API_KEY is not set. Create a key at https://openrouter.ai/settings/keys' };
   if (!key && base === HOME) return { is_error: true, result: 'OPENAI_API_KEY is not set. Create a key at https://platform.openai.com/api-keys' };
   let extra;
@@ -73,7 +82,7 @@ export async function talk({ model, system, input, tools = [], call, timeout = 2
   const names = new Map(), fns = tools.map(t => {
     const f = t.function || t, name = f.name.replace(/[^\w-]/g, '_').slice(0, 64);
     names.set(name, f.name);
-    const fn = { name, description: f.description, parameters: f.parameters || f.input_schema || f.inputSchema || { type: 'object', properties: {} }, strict: f.strict ?? false };
+    const fn = { name, description: f.description, parameters: f.parameters || f.input_schema || f.inputSchema || { type: 'object', properties: {} }, ...(google && !f.strict ? {} : { strict: f.strict ?? false }) };
     return chat ? { type: 'function', function: fn } : { type: 'function', ...fn };
   });
   const said = chat ? [{ role: 'system', content: system }, { role: 'user', content: input }] : [{ role: 'user', content: input }];
@@ -90,9 +99,9 @@ export async function talk({ model, system, input, tools = [], call, timeout = 2
         : { model: id, instructions: system, input: said, store: false, ...(fns.length && { tools: fns }), ...(effort && { reasoning: { effort } }), ...extra }, until);
       n++; served[r.model || id] = {};
       const u = r.usage || {}, d = u.input_tokens_details || u.prompt_tokens_details || {}, read = d.cached_tokens || 0, write = d.cache_write_tokens || 0;
-      const one = { input: Math.max(0, (u.input_tokens ?? u.prompt_tokens ?? 0) - read - write), read, write, output: u.output_tokens ?? u.completion_tokens ?? 0 };
+      const one = { input: Math.max(0, (u.input_tokens ?? u.prompt_tokens ?? 0) - read - write), read, write, output: Math.max(u.output_tokens ?? u.completion_tokens ?? 0, google && u.total_tokens ? u.total_tokens - (u.prompt_tokens ?? 0) : 0) }; // Google bills thinking as output.
       for (const k in sum) sum[k] += one[k];
-      const paid = typeof u.cost === 'number' ? u.cost : base === HOME ? costOf(id, one) : null;
+      const paid = typeof u.cost === 'number' ? u.cost : base === HOME ? costOf(id, one) : google ? ofGoogle(r.model, one) ?? ofGoogle(id, one) : null;
       if (paid == null) known = false; else cost += paid;
       if (chat) {
         const c = r.choices?.[0], m = c?.message;

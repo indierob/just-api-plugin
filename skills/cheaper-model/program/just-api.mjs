@@ -46,6 +46,7 @@ const HELP = `Just API ${VERSION}
        --from openai:gpt-4.1 --to openai:gpt-6-luna works too, with your OPENAI_API_KEY and without Claude Code.
        chat:<model> uses Chat Completions, also of another provider: set OPENAI_BASE_URL
        openrouter:<maker>/<model> asks any model at OpenRouter, with your OPENROUTER_API_KEY
+       gemini:<model> asks Google, with your GEMINI_API_KEY
   just-api improve [test.json]      after a run: find the sentence that the small model was missing in your
                                     instructions or call descriptions, and test it, also on cases it has not seen
        --rounds 3  --writer sonnet  --runs 5  --max-cost 5
@@ -73,7 +74,7 @@ const HELP = `Just API ${VERSION}
                                     subagents would cost on Haiku 5.5. Reads the transcripts on this machine, calls
                                     no model and sends nothing. --days 30  --folder ~/.claude  --json
        --limit    you reached your session or weekly limit: which work filled that window
-  just-api models [folder]          every Claude and OpenAI model your project names, and until when it is served. Claude on
+  just-api models [folder]          every Claude, OpenAI and Gemini model your project names, and until when it is served. Claude on
                                     Amazon Bedrock, Google Cloud and Microsoft Foundry too. Changes nothing, calls no model.
                                     Also: code that looks at the model's name and knows GPT-5 but not GPT-6
        --days 60  ends with exit code 1 if one is switched off or will be within 60 days  --json
@@ -117,7 +118,7 @@ const HELP = `Just API ${VERSION}
   just-api trial                    everything without limits for 14 days, free, without an account
 
 The test file defaults to just-api.json. You need Node 20 or later and Claude Code, signed in or with ANTHROPIC_API_KEY.
-For OpenAI models you need OPENAI_API_KEY instead, for models at OpenRouter OPENROUTER_API_KEY.
+For OpenAI models you need OPENAI_API_KEY instead, for Gemini GEMINI_API_KEY, for models at OpenRouter OPENROUTER_API_KEY.
 Without a license, a run covers the first 2 tasks of your test, 2 commits or 2 bugs. Licenses: https://just-api.ai/runner`;
 // What to say when a run stops at the free limit. A machine whose free key has ended is not offered another.
 const needs = l => 'need a license, $99 once: https://just-api.ai/runner' + (l.why ? '' : '\nOr take the limit away for 14 days, free and without an account: just-api trial');

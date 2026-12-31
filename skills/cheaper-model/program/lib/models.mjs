@@ -1,16 +1,17 @@
-// `just-api models`: every Claude and OpenAI model that a project names, and until when it is served.
+// `just-api models`: every Claude, OpenAI and Gemini model that a project names, and until when it is served.
 // Reads files on this machine. Calls no model, sends nothing, changes nothing.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { filesOf, readable, SKIP } from './migrate.mjs';
 import { modelsIn, READ, statusOf } from './status.js';
 import { behind, day, GUARDS, guarded, NAMES, openaiIn, openaiStatus, unnamed } from './openai-models.js';
+import { geminiCheck, geminiStatus, PAGE as GEMINI, READ as GREAD } from './gemini-models.js';
 import { LIST, ONE, routerCheck } from './openrouter.js';
 
 const TESTS = /(^|\/)(__tests__|tests?|spec|fixtures|docs|examples?)\/|[._](test|spec)\.|\.(mdx?|rst)$/i; // These come last in the list of places.
 const DOCS = /\.(mdx?|rst)$/i;
 export function modelsOf(dir, { docs = false } = {}) { // [{ id, state, …, places: [{ file, line }] }]
-  const by = new Map(), quiet = new Map(), old = []; let files = 0, chosen = false;
+  const by = new Map(), quiet = new Map(), old = [], settings = [], cloud = new Set(); let files = 0, chosen = false;
   for (const file of filesOf(dir)) {
     if (SKIP.test(file) || !(readable(file) || (docs && DOCS.test(file)))) continue;
     const path = join(dir, file); let text; try { if (!statSync(path).isFile() || statSync(path).size > 1e6) continue; text = readFileSync(path, 'utf8'); } catch { continue; }
@@ -19,12 +20,17 @@ export function modelsOf(dir, { docs = false } = {}) { // [{ id, state, …, pla
     if (/\bSettings\.llm\s*=/.test(text)) chosen = true; // LlamaIndex: one line in one file sets the model for all
     for (const u of unnamed(text)) for (const line of u.lines) if (!/just-api: ok/.test(rows[line - 1])) { const k = u.by + u.call; if (!quiet.has(k)) quiet.set(k, { by: u.by, call: u.call, model: u.model, state: u.state, date: u.date, ...(u.page ? { page: u.page } : {}), ...(u.maybe ? { maybe: true } : {}), places: [] }); quiet.get(k).places.push({ file, line }); }
     for (const b of behind(text)) if (!/just-api: ok/.test(rows[b.line - 1])) old.push({ file, ...b });
+    const add = (id, line, more) => { if (/just-api: ok/.test(rows[line - 1])) return; if (!by.has(id)) by.set(id, []); by.get(id).push({ file, line, ...more }); };
+    if (/gemini-|text-embedding-004|genai/.test(text)) {
+      const g = geminiCheck(text); for (const m of g.models) { if (g.cloud) cloud.add(m.id); for (const line of m.lines) add(m.id, line); }
+      if (!/\b(gpt-\d|claude-|mistral|llama-)/i.test(text)) for (const l of g.look) for (const line of l.lines) if (!/just-api: ok/.test(rows[line - 1])) settings.push({ file, line, does: l.does, say: l.say });
+    }
     if (!/claude-|gpt-|dall-e|whisper-1|tts-1|\bo[134]\b/.test(text)) continue;
-    for (const m of [...modelsIn(text), ...openaiIn(text)]) { const guards = m.state === 'off' || m.state === 'soon' ? guarded(text, m.lines) : []; for (const line of m.lines) if (!/just-api: ok/.test(rows[line - 1])) { if (!by.has(m.id)) by.set(m.id, []); by.get(m.id).push({ file, line, ...(guards.includes(line) && { guardrail: true }) }); } }
+    for (const m of [...modelsIn(text), ...openaiIn(text)]) { const guards = m.state === 'off' || m.state === 'soon' ? guarded(text, m.lines) : []; for (const line of m.lines) add(m.id, line, guards.includes(line) && { guardrail: true }); }
   }
   const unsaid = [...quiet.values()].filter(u => !u.maybe || !chosen);
-  const rank = { off: 0, wrong: 1, soon: 2, unknown: 3, on: 4 }, test = p => TESTS.test(p.file);
-  return { files, models: [...by].map(([id, places]) => ({ ...(/claude/.test(id) ? statusOf(id) : openaiStatus(id)), places: places.sort((a, b) => test(a) - test(b)) })).sort((a, b) => rank[a.state] - rank[b.state] || b.places.length - a.places.length), ...(unsaid.length ? { unnamed: unsaid } : {}), ...(old.length ? { behind: old.sort((a, b) => test(a) - test(b)) } : {}) };
+  const rank = { off: 0, wrong: 1, other: 2, soon: 3, unknown: 4, on: 5 }, test = p => TESTS.test(p.file);
+  return { files, models: [...by].map(([id, places]) => ({ ...(/claude/.test(id) ? statusOf(id) : /^gemini-|^text-embedding-004$/.test(id) ? { ...geminiStatus(id, undefined, cloud.has(id)), ...(cloud.has(id) && { place: 'Google Cloud' }) } : openaiStatus(id)), places: places.sort((a, b) => test(a) - test(b)) })).sort((a, b) => rank[a.state] - rank[b.state] || b.places.length - a.places.length), ...(unsaid.length ? { unnamed: unsaid } : {}), ...(old.length ? { behind: old.sort((a, b) => test(a) - test(b)) } : {}), ...(settings.length ? { settings: settings.sort((a, b) => test(a) - test(b)) } : {}) };
 }
 // `just-api models --openrouter`: the names of a project against OpenRouter's public list. The list is loaded; of your files only names that are not on it are asked for.
 async function get(url) {
@@ -62,18 +68,18 @@ export async function router({ dir = '.', days, json, docs, fail, log = console.
 A name in your code can also belong to another service, such as Hugging Face. A line with "just-api: ok" is left out.
 Does your agent work as well on another model? just-api run --from openrouter:<old> --to openrouter:<new>`);
 }
-const HEAD = { off: 'Switched off', wrong: 'No model has this name', soon: 'Will be switched off', unknown: 'Not in our list', on: 'Served' };
+const HEAD = { off: 'Switched off', wrong: 'No model has this name', other: 'Another model answers under this name', soon: 'Will be switched off', unknown: 'Not in our list', on: 'Served' };
 
 export function models({ dir = '.', days, json, docs, fail, log = console.log }) {
   const root = resolve(dir), n = days === undefined ? null : Number(days);
   if (!existsSync(root) || !statSync(root).isDirectory()) return fail(`There is no folder ${root}.`);
   if (n !== null && !(n >= 0)) return fail('--days takes a number, for example --days 60.');
-  const r = modelsOf(root, { docs }), late = r.models.filter(m => m.state === 'off' || m.state === 'wrong' || (m.state === 'soon' && n !== null && Date.parse(m.date) - Date.now() <= n * 864e5));
+  const r = modelsOf(root, { docs }), late = r.models.filter(m => m.state === 'off' || m.state === 'wrong' || m.state === 'other' || (m.state === 'soon' && n !== null && Date.parse(m.date) - Date.now() <= n * 864e5));
   const quiet = r.unnamed ?? [], due = quiet.filter(u => !u.maybe && (u.state === 'off' || (n !== null && Date.parse(u.date) - Date.now() <= n * 864e5)));
   if (n !== null && (late.length || due.length)) process.exitCode = 1;
   if (json) return log(JSON.stringify(r, null, 2));
   const old = r.behind ?? [];
-  if (!r.models.length && !quiet.length && !old.length) return log(`Read ${r.files} files in ${root}. None of them names a Claude or OpenAI model.`);
+  if (!r.models.length && !quiet.length && !old.length) return log(`Read ${r.files} files in ${root}. None of them names a Claude, OpenAI or Gemini model.`);
   if (quiet.length) log('\nNo model named, so the library picks one');
   for (const u of quiet) log(`  ${u.by}, ${u.call}\n      ${u.maybe ? 'If no model is set elsewhere, it' : 'It'} asks for ${u.model}, ${u.state === 'off' ? 'off since' : 'which stops on'} ${day(u.date)}. ${u.page ? `A new name alone is refused: ${u.page}` : 'Name a model there, for example gpt-6-luna.'}\n      ${u.places.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', ')}${u.places.length > 3 ? ` and ${u.places.length - 3} more` : ''}`);
   let was; for (const m of r.models) {
@@ -82,11 +88,15 @@ export function models({ dir = '.', days, json, docs, fail, log = console.log })
     log(`  ${m.id}${m.state === 'on' && m.place !== 'gateway' ? '' : `\n      ${m.say.replace(/`/g, '')}${m.use && (m.state === 'off' || m.state === 'soon') ? ` Use ${m.use}${m.page ? `, in another way: ${m.page}` : '.'}` : ''}`}\n      ${at}${more > 0 ? ` and ${more} more` : ''}`);
     const g = m.places.filter(p => p.guardrail); if (g.length) log(`      A guardrail asks this model in ${g.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', ')}. When it is off, such a check\n      can let every question through without an error: ${GUARDS}`);
   }
+  const set = r.settings ?? [];
+  if (set.length) log(`\nSettings that newer Gemini models ignore or refuse\n  Gemini 2.5 took them, and the models that answer in its place do not: ${GEMINI}`);
+  for (const say of new Set(set.map(s => s.say))) { const at = set.filter(s => s.say === say).map(s => `${s.file}:${s.line}`); log(`\n  ${at.slice(0, 5).join(', ')}${at.length > 5 ? ` and ${at.length - 5} more (just-api models --json)` : ''}\n      ${say.replace(/`/g, '')}`); }
   if (old.length) log(`\nLooks at the model's name, and knows GPT-5 but not GPT-6\n  With gpt-6-luna such a place sends what an old model takes, for example max_tokens, and the API refuses it.\n  Tools need one more step: ${NAMES}`);
   for (const b of old.slice(0, 12)) log(`\n  ${b.file}:${b.line}\n      ${b.code.slice(0, 200)}${b.fix ? `\n   -> ${b.fix.slice(0, 220)}` : ''}${b.minimal ? '\n      GPT-5.1 and everything after it refuses the effort minimal. Send none there.' : ''}`);
   if (old.length > 12) log(`\n  and ${old.length - 12} more. All of them: just-api models --json`);
-  log(`\nRead ${r.files} files. Dates from ${READ}. For Claude on each platform: https://just-api.ai/claude-model-not-found
+  log(`\nRead ${r.files} files. Dates from ${READ}, for Gemini from ${GREAD}. For Claude on each platform: https://just-api.ai/claude-model-not-found
 For OpenAI, where Azure and gateways can have other dates: https://just-api.ai/gpt-4o-gpt-4-1-shutdown
+For Gemini, and for Gemini on Google Cloud: ${GEMINI}
 A search by pattern: price lists and comments are found too, and names that your code puts together stay unseen. A line with "just-api: ok" is left out.${docs ? '' : '\nTo read Markdown files too, which your users may copy from: just-api models --docs'}
-A new name alone is often not enough. What else to change for Claude: just-api migrate. For OpenAI, see the page above.`);
+A new name alone is often not enough. What else to change for Claude: just-api migrate. For OpenAI and Gemini, see the pages above.`);
 }
