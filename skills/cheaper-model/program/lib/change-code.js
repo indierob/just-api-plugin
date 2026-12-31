@@ -101,7 +101,7 @@ function sources(r, a, b, deep = 0, seen = new Set()) { // { ids: [quoted texts]
 
 // ---------- the calls that we know ----------
 const SNAKE = { maxTokens: 'max_tokens', topP: 'top_p', frequencyPenalty: 'frequency_penalty', presencePenalty: 'presence_penalty', topLogprobs: 'top_logprobs', modelName: 'model', model_name: 'model', engine: 'model', stopSequences: 'stop', stop_sequences: 'stop' };
-const LLAMA = /from llama_index[\w.]*openai[\w.]* import [^\n]*(?<!\w)OpenAI\b/, LITE = /\b(?:from litellm import|import litellm)\b/, LANG = /langchain/i;
+const LLAMA = /from llama_index[\w.]*openai[\w.]* import [^\n]*(?<!\w)OpenAI\b/, LITE = /\b(?:from litellm import|import litellm)\b/, LANG = /langchain/i, AGENTS = /^[ \t]*from (?:langchain\.agents|langgraph\.prebuilt|deepagents)\b/m;
 function goesTo(r, open) { // the address that a client or a call names, if it is not OpenAI's own
   const p = parts(r, open)?.find(x => ADDRESS.test(x.key ?? '')); if (!p) return null; let v = slice(r, p.vs, p.ve); if (/^\{/.test(v)) { if (!/base_?url|basePath/i.test(v)) return null; v = v.replace(/^[\s\S]*?(?:baseURL|basePath)\s*:\s*([^,}]+)[\s\S]*$/, '$1').trim(); }
   return OPENAI_ADDRESS.test(v) ? null : v.replace(/\s+/g, ' ').slice(0, 60);
@@ -116,6 +116,8 @@ function calls(r) { // [{ at, open, api: 'chat' | 'responses' | 'langchain' | 'l
   if (LANG.test(src) || !/^\s*(from|import)\b|\brequire\s*\(/m.test(src)) { find(py ? /(?<![\w.])ChatOpenAI\s*\(/g : /\bnew\s+ChatOpenAI\s*\(/g, py ? 'langchain' : 'langchain-js'); if (py) find(/(?<![\w.])init_chat_model\s*\(/g, 'langchain', { init: true }); }
   if (py && LLAMA.test(src)) find(/(?<![\w.])OpenAI\s*\(/g, 'llamaindex');
   if (py && LITE.test(src)) find(/(?<![\w.])(?:litellm\s*\.\s*)?a?completion\s*\(/g, 'litellm');
+  // LangChain's agents take the name itself, "gpt-4o" or "openai:gpt-4o", and make the model from it. There is no place for a setting then.
+  if (py && AGENTS.test(src)) find(/(?<![\w.])(?:create_agent|create_react_agent|create_deep_agent|SummarizationMiddleware|LLMToolSelectorMiddleware|LLMToolEmulator)\s*\(/g, 'agent');
   if (!py && /@ai-sdk\/openai/.test(src)) find(/(?<![\w$.])openai(?:\.responses)?\s*\(/g, 'name');
   if (py && /from pydantic_ai\b/.test(src)) find(/(?<![\w.])Agent\s*(?:\[[^\]\n]*\]\s*)?\(/g, 'name');
   if (py && /from agents import/.test(src) && !/\b(temperature|top_p)\s*=/.test(src)) find(/(?<![\w.])Agent\s*(?:\[[^\]\n]*\]\s*)?\(/g, 'name');
@@ -135,7 +137,7 @@ function plan(r, call) { // { edits, model, to, changes, notes } or { why }
   if (call.api === 'no') return { why: call.why };
   const by = new Map(); for (const p of list) if (p.key) by.set(SNAKE[p.key] ?? p.key, p);
   let named = by.get('model'); const first = list[0], edits = [], notes = [], changes = [];
-  if (!named && (call.api === 'name' || call.init || call.api === 'litellm') && first && !first.key && !first.star) named = first;
+  if (!named && (call.api === 'name' || call.api === 'agent' || call.init || call.api === 'litellm') && first && !first.key && !first.star) named = first;
   const stars = list.filter(p => p.star); let from;
   if (!named) {
     if (stars.length) return { why: `The settings come from \`${stars[0].star.slice(0, 40)}\`.`, soft: true };
@@ -164,6 +166,18 @@ function plan(r, call) { // { edits, model, to, changes, notes } or { why }
   if (call.api === 'name') { // These libraries choose the settings themselves
     for (const x of late) { const c = toCurrent({ model: bare(x.id), input: '' }); if (!c) return no(special(x.id)); edits.push({ at: x.t.from, end: x.t.to, text: x.id.replace(bare(x.id), c.body.model) }); changes.push(`\`${x.id}\` is now \`${x.id.replace(bare(x.id), c.body.model)}\`.`); }
     notes.push('The new model reasons at `medium` here, which takes longer. To answer as before, set the effort to `none`.'); return { edits, ids: late.map(x => x.t.from), span: [named.vs, named.ve], model: late[0].id, to: edits[0].text, changes, notes: [...notes, ...rest()] };
+  }
+  if (call.api === 'agent') { // The name becomes a model with its setting: init_chat_model(name, reasoning_effort="none"), as the library itself would make it
+    const made = t => { for (let o = r.owner[t.s]; o >= 0 && o !== call.open; o = r.owner[o]) { if (src[o] !== '(') continue; const fn = /([\w$]+)\s*$/.exec(src.slice(Math.max(0, o - 80), o))?.[1]; if (fn && !/^(getenv|get|if|else|or|return)$/.test(fn) && !new RegExp(`\\b(?:def|class)\\s+${fn}\\b`).test(src)) return true; } return false; };
+    if (ids.some(x => made(x.t))) return { why: null }; // the name of a model that is made elsewhere in this file
+    if (from.open.length) return no('The agent can also get a model from another place, which this file does not show.');
+    const done = late.map(x => ({ x, c: toCurrent({ model: bare(x.id), messages: [], tools: [1] }) })); const bad = done.find(d => !d.c); if (bad) return no(special(bad.x.id));
+    if (done.some(d => d.c.body.reasoning_effort !== 'none')) return no(`\`${late[0].id}\` reasons, and its replacement takes tools only in the Responses API.`);
+    const top = [...src.matchAll(/^from (?:langchain|langgraph|deepagents)\b/gm)].find(m => !r.kind[m.index]), has = /^[ \t]*from langchain(?:\.chat_models(?:\.base)?)? import [^\n]*\binit_chat_model\b/m.test(src); if (!top && !has) return no('Give the agent `init_chat_model("gpt-6-luna", model_provider="openai", reasoning_effort="none")` in place of the name.');
+    for (const { x, c } of done) { const to = x.id.replace(bare(x.id), c.body.model); edits.push({ at: x.t.from, end: x.t.to, text: to }); changes.push(`\`${x.id}\` is now \`${to}\`.`); }
+    const q = src[late[0].t.s]; edits.push({ at: named.vs, end: named.vs, text: 'init_chat_model(' }, { at: named.ve, end: named.ve, text: `, reasoning_effort=${q}none${q})` }); if (!has) edits.push({ at: top.index, end: top.index, text: 'from langchain.chat_models import init_chat_model\n' });
+    changes.push('The agent gets a model with the reasoning effort `none`. A name alone has no place for it: then langchain-openai before 1.6.3 is refused as soon as the agent has a tool, and newer releases let the model reason first.');
+    return { edits, ids: late.map(x => x.t.from), span: [named.vs, named.ve], model: late[0].id, to: edits[0].text, changes, notes: [...notes, ...rest()] };
   }
   if (by.has('reasoning') && !/^\{[^{}]*\}$/.test(slice(r, by.get('reasoning').vs, by.get('reasoning').ve))) return no('The reasoning settings are written elsewhere.');
   if (by.has('reasoning_effort') && text('reasoning_effort') === undefined) return no('The reasoning effort comes from another place.');
@@ -209,6 +223,8 @@ function plan(r, call) { // { edits, model, to, changes, notes } or { why }
 }
 // Libraries whose settings we do not write ourselves: what we measured, in words. https://just-api.ai/gpt-4o-gpt-4-1-shutdown
 const HANDS = [
+  [/^(create_agent|create_react_agent|create_deep_agent|SummarizationMiddleware|LLMToolSelectorMiddleware)$/, /langchain|langgraph|deepagents/, 'LangChain: give the agent a model in place of the name, `init_chat_model("gpt-6-luna", model_provider="openai", reasoning_effort="none")`.'],
+  [/^(createAgent|createReactAgent|createDeepAgent|summarizationMiddleware)$/, /langchain|langgraph|deepagents/, 'LangChain: give the agent a model in place of the name, `new ChatOpenAI({ model: "gpt-6-luna", reasoning: { effort: "none" } })` from `@langchain/openai`.'],
   [/OpenAI(Chat)?Generator$/, null, 'Haystack: take `gpt-6-luna` and put `"reasoning_effort": "none"` into `generation_kwargs`. `max_tokens` there becomes `max_completion_tokens`.'],
   [/OpenAIChatCompletion$/, null, 'Semantic Kernel: take `gpt-6-luna` and put `extra_body={"reasoning_effort": "none"}` into the settings of the request.'],
   [/OpenAIChatCompletionClient$/, null, 'AutoGen: take `gpt-6-luna` and add `reasoning_effort="none"`, and `model_info` if your release does not know the name.'],
@@ -253,7 +269,7 @@ export function changeText(src, lang) {
   // Every other place that names a model that ends.
   for (const t of r.texts) { const id = src.slice(t.from, t.to); if (t.open || !ID.test(id) || touched.has(t.from) || ok(t.s)) continue; const s = openaiStatus(bare(id)); if (s.state !== 'off' && s.state !== 'soon') continue;
     const near = [...tried.entries()].find(([a, x]) => a <= t.s && x.end >= t.s), o = r.owner[t.s], head = o >= 0 ? src.slice(Math.max(0, o - 60), o) : '', line = at(t.s);
-    const fn = /([\w$.]+)\s*$/.exec(head)?.[1] ?? '', hint = o >= 0 && src[o] === '(' ? HANDS.find(([re, need]) => re.test(fn) && (!need || need.test(src)))?.[1 + 1] : undefined;
+    const fn = (o >= 0 && src[o] === '{' ? /([\w$.]+)\s*\(\s*$/ : /([\w$.]+)\s*$/).exec(head)?.[1] ?? '', hint = o >= 0 && (src[o] === '(' || (!py && src[o] === '{')) ? HANDS.find(([re, need]) => re.test(fn) && (!need || need.test(src)))?.[1 + 1] : undefined;
     const why = elsewhere ? AWAY : near ? near[1].why : hint ? hint : /encoding_for_model\s*$/.test(head) ? 'tiktoken counts the words with this name. It sends no request.' : /[=!]=\s*$|\bin\s*$|startswith\s*\($|includes\s*\($/.test(src.slice(Math.max(0, t.s - 14), t.s)) || /^\s*[=!]=/.test(src.slice(t.e, t.e + 5)) || /(startswith|startsWith|includes)\s*$/.test(head) ? 'A comparison with the model’s name. See what happens there with the new name.' : o >= 0 && src[o] === '[' ? 'A list of names.' : 'No call that we can read uses this name in this file.';
     left.push({ line, model: id, why }); }
   for (const x of tried.values()) if (!left.some(l => l.why === x.why && Math.abs(l.line - x.line) < 40) && !x.soft) left.push({ line: x.line, why: x.why });
