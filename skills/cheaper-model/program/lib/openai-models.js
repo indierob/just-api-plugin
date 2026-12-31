@@ -108,6 +108,11 @@ const PICKS = [
   { by: 'LiveKit Agents', call: 'openai.TTS()', model: 'gpt-4o-mini-tts', when: /livekit/, re: /(?<!\w|new\s+)openai\.TTS\s*\(/g },
   { by: 'LiveKit Agents for Node', call: 'new openai.TTS()', model: 'tts-1', when: /livekit/, re: /\bnew\s+openai\.TTS\s*\(/g },
   { by: 'Pipecat', call: 'OpenAITTSService()', model: 'gpt-4o-mini-tts', when: /pipecat/, re: /\bOpenAITTSService\s*\(/g },
+  // Libraries that let a model judge answers, read on 31 December 2026 (tests/evaljudge)
+  { by: 'Ragas', call: 'evaluate()', model: 'gpt-4o-mini', when: /from ragas import [^\n]*\bevaluate\b|\bragas\.evaluate\b/, not: /\bllm\s*=/, re: /(?<![\w.]|def )(?:ragas\.)?evaluate\s*\(/g, maybe: true },
+  { by: 'MLflow', call: 'a judge from mlflow.genai.scorers', model: 'gpt-4.1-mini', when: /mlflow\.genai/, not: /MLFLOW_GENAI_JUDGE_DEFAULT_MODEL|databricks/i, re: /(?<!\w)(?:RetrievalRelevance|RetrievalSufficiency|RetrievalGroundedness|ToolCallEfficiency|ToolCallCorrectness|Guidelines|ExpectationsGuidelines|RelevanceToQuery|Safety|Correctness|Fluency|Equivalence|UserFrustration|ConversationCompleteness|make_judge)\s*\(/g },
+  { by: 'TruLens', call: 'OpenAI()', model: 'gpt-4o-mini', when: /from trulens[\w.]*openai[\w.]* import [^\n]*(?<!\w)OpenAI\b/, re: /(?<![\w.])OpenAI\s*\(/g },
+  { by: 'Evidently', call: 'a descriptor …LLMEval()', model: 'gpt-4o-mini', when: /evidently/, re: /(?<!\w)[A-Z]\w*LLMEval\s*\(/g, column: true }, // the first text names a column
   { by: 'VideoSDK Agents', call: 'OpenAITTS()', model: 'gpt-4o-mini-tts', when: /videosdk/, re: /\bOpenAITTS\s*\(/g },
 ];
 function inside(src, i) { // the text between the bracket at i and its partner
@@ -122,7 +127,7 @@ export function unnamed(text, now) { // [{ by, call, model, lines, state, date, 
   const src = String(text ?? ''), out = [];
   for (const p of PICKS) { if (!p.when.test(src) || p.not?.test(src)) continue; const lines = [];
     for (const m of src.matchAll(p.re)) { const args = inside(src, m.index + m[0].length - 1), row = src.slice(src.lastIndexOf('\n', m.index) + 1, m.index);
-      if (args === null || /^\s*(#|\/\/|\*|class\b|def\b|from\b|import\b)/.test(row) || (!p.maybe && (/\bmodel|engine|deployment|base_?url|api_base|\*\*|\.\.\./i.test(args) || /^\s*(["'`]|[\w.]+\s*$)/.test(args)))) continue;
+      if (args === null || /^\s*(#|\/\/|\*|class\b|def\b|from\b|import\b)/.test(row) || (!p.maybe && (/\bmodel|engine|deployment|base_?url|api_base|\*\*|\.\.\./i.test(args) || /^\s*(["'`]|[\w.]+\s*$)/.test(p.column ? /provider/.test(args) ? '"' : '' : args)))) continue;
       lines.push(src.slice(0, m.index).split('\n').length); }
     if (lines.length) out.push({ ...openaiStatus(p.model, now), by: p.by, call: p.call, model: p.model, lines: [...new Set(lines)], ...(p.maybe ? { maybe: true } : {}) }); }
   return out;
