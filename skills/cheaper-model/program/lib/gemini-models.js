@@ -1,8 +1,9 @@
 // Which Gemini names answer as another model, which are off, and what the newer models ignore or refuse. Runs in the browser and on a server.
 // All dates and rules are Google's: https://aistudio.google.com/docs/deprecations and https://aistudio.google.com/docs/whats-new-gemini-3.6
+// The older names (1.0, 1.5 and the trial versions of 2.0) are no longer in that table. Their dates are in https://aistudio.google.com/docs/changelog; the newer model in those lines is our choice, not Google's.
 // Nothing here was sent to the real API. Google Cloud has its own dates: CLOUD.
 export const READ = '1 January 2027', SOURCE = 'https://aistudio.google.com/docs/deprecations', PAGE = 'https://just-api.ai/gemini-2-5-flash-no-longer-available';
-// [kind, date, the model that answers or that Google recommends, names]. "to": requests go on to that model without an error. "off": no answer.
+// [kind, date, the model that answers or that Google recommends, names]. "to": requests go on to that model without an error. "off": no answer. "old": the same, for a name that Google's table no longer holds.
 const T = `to 2026-12-01 gemini-3.5-flash-lite gemini-2.5-flash
 to 2026-12-01 gemini-3.8-flash gemini-2.5-pro
 to 2026-12-15 gemini-4-carbon gemini-4-argon
@@ -29,12 +30,22 @@ off 2025-12-09 gemini-4-live gemini-live-2.5-flash-preview gemini-2.0-flash-live
 off 2025-12-09 gemini-3.1-flash-lite gemini-2.0-flash-lite-preview gemini-2.0-flash-lite-preview-02-05
 off 2025-12-02 gemini-3.8-flash gemini-2.5-pro-preview-03-25 gemini-2.5-pro-preview-05-06 gemini-2.5-pro-preview-06-05
 off 2025-11-18 gemini-3.6-flash gemini-2.5-flash-preview-05-20
-off 2025-11-14 gemini-nano-banana-3 gemini-2.0-flash-preview-image-generation`.split('\n').map(l => l.split(' '));
+off 2025-11-14 gemini-nano-banana-3 gemini-2.0-flash-preview-image-generation gemini-2.0-flash-exp-image-generation
+old 2025-12-09 gemini-3.6-flash gemini-2.0-flash-exp
+old 2025-12-09 gemini-3.8-flash gemini-2.0-pro-exp gemini-2.0-pro-exp-02-05
+old 2025-12-02 gemini-3.6-flash gemini-2.0-flash-thinking-exp gemini-2.0-flash-thinking-exp-01-21 gemini-2.0-flash-thinking-exp-1219
+old 2025-11-18 gemini-3.5-flash-lite gemini-2.5-flash-lite-preview-06-17
+old 2025-09-29 gemini-3.5-flash-lite gemini-1.5-flash gemini-1.5-flash-latest gemini-1.5-flash-001 gemini-1.5-flash-002 gemini-1.5-flash-8b gemini-1.5-flash-8b-latest gemini-1.5-flash-8b-001
+old 2025-09-29 gemini-3.8-flash gemini-1.5-pro gemini-1.5-pro-latest gemini-1.5-pro-001 gemini-1.5-pro-002
+old 2025-06-26 gemini-3.8-flash gemini-2.5-pro-exp-03-25
+old 2025-02-18 gemini-3.5-flash-lite gemini-pro gemini-1.0-pro gemini-1.0-pro-latest gemini-1.0-pro-001
+old 2024-07-12 gemini-3.5-flash-lite gemini-pro-vision gemini-1.0-pro-vision gemini-1.0-pro-vision-latest`.split('\n').map(l => l.split(' '));
 const END = new Map(T.flatMap(([kind, date, use, ...names]) => names.map(n => [n, { kind, date, use }])));
 const SERVED = new Set('gemini-helium gemini-4-neon gemini-4-hydrogen gemini-4-carbon gemini-3.8-flash gemini-3.6-flash gemini-3.5-flash-lite gemini-3.1-pro-preview gemini-3-flash-preview gemini-2.5-flash-lite gemini-embedding-2 gemini-embedding-001 gemini-live-1 gemini-4-live gemini-3.8-live gemini-3.8-flash-tts gemini-3.8-flash-lite-tts gemini-omni-1.2-flash gemini-nano-banana-3 gemini-nano-banana-2.1 gemini-3-pro-image gemini-3.1-flash-image gemini-3.1-flash-lite-image'.split(' '));
 // Google Cloud (Vertex AI, now the Gemini platform): the same names end there on other days, and nothing is passed on. [end, Google's replacement or '', closed to new projects since]
 // The list says 20 October 2026 for the 2.5 models. Google's notice to customers lets projects go on that used them in the three months before: https://github.com/dimagi/open-chat-studio/issues/4509
-const CLOUD = new Map([['gemini-2.5-pro', ['2027-03-31', 'gemini-3.8-flash', '2026-10-20']], ['gemini-2.5-flash', ['2027-03-31', 'gemini-3.5-flash-lite', '2026-10-20']], ['gemini-2.5-flash-lite', ['2027-01-28', 'gemini-3.5-flash-lite', '2026-10-20']], ['gemini-3.6-flash', ['2027-01-28', 'gemini-4-hydrogen']], ['gemini-3.7-flash', ['2027-01-28', 'gemini-4-hydrogen']], ['gemini-2.5-flash-image', ['2027-03-15', 'gemini-3.1-flash-lite-image']], ['text-embedding-004', ['2027-04-01', '']], ['gemini-2.0-flash', ['2026-06-01', 'gemini-3.5-flash-lite']], ['gemini-2.0-flash-lite', ['2026-06-01', 'gemini-3.5-flash-lite']]]);
+const CLOUD = new Map([['gemini-2.5-pro', ['2027-03-31', 'gemini-3.8-flash', '2026-10-20']], ['gemini-2.5-flash', ['2027-03-31', 'gemini-3.5-flash-lite', '2026-10-20']], ['gemini-2.5-flash-lite', ['2027-01-28', 'gemini-3.5-flash-lite', '2026-10-20']], ['gemini-3.6-flash', ['2027-01-28', 'gemini-4-hydrogen']], ['gemini-3.7-flash', ['2027-01-28', 'gemini-4-hydrogen']], ['gemini-2.5-flash-image', ['2027-03-15', 'gemini-3.1-flash-lite-image']], ['text-embedding-004', ['2027-04-01', '']], ['gemini-2.0-flash', ['2026-06-01', 'gemini-3.5-flash-lite']], ['gemini-2.0-flash-lite', ['2026-06-01', 'gemini-3.5-flash-lite']],
+  ['gemini-1.5-pro', ['2025-09-24', 'gemini-3.5-flash-lite', '', true]], ['gemini-1.5-pro-002', ['2025-09-24', 'gemini-3.5-flash-lite', '', true]], ['gemini-1.5-flash', ['2025-09-24', 'gemini-3.5-flash-lite', '', true]], ['gemini-1.5-flash-002', ['2025-09-24', 'gemini-3.5-flash-lite', '', true]], ['gemini-1.5-pro-001', ['2025-05-24', 'gemini-3.5-flash-lite', '', true]], ['gemini-1.5-flash-001', ['2025-05-24', 'gemini-3.5-flash-lite', '', true]], ['gemini-pro', ['2025-04-21', 'gemini-3.5-flash-lite', '', true]], ['gemini-1.0-pro', ['2025-04-21', 'gemini-3.5-flash-lite', '', true]], ['gemini-1.0-pro-002', ['2025-04-21', 'gemini-3.5-flash-lite', '', true]], ['gemini-1.0-pro-vision', ['2025-04-21', 'gemini-3.5-flash-lite', '', true]]]);
 // Where Google Cloud serves the newer models. No single region of the United States serves the ones for text. Its table of 25 December 2026:
 export const PLACES = 'https://docs.cloud.google.com/gemini/platform/resources/locations', CLOUDPAGE = PAGE + '#cloud';
 const AT = new Map(Object.entries({
@@ -53,17 +64,17 @@ export const baseOf = id => String(id ?? '').replace(/^.*[/]/, '').replace(/[.-]
 export function geminiStatus(id, now = Date.now(), cloud = false) {
   const name = baseOf(id);
   if (cloud) {
-    const c = CLOUD.get(name.replace(/-001$/, '')); if (!c) return { id, name, state: SERVED.has(name) || END.has(name) ? 'on' : 'unknown', say: `We know no end date on Google Cloud (${READ}).` };
+    const c = CLOUD.get(name) || CLOUD.get(name.replace(/-001$/, '')); if (!c) return { id, name, state: SERVED.has(name) || (END.has(name) && END.get(name).kind !== 'old') ? 'on' : 'unknown', say: `We know no end date on Google Cloud (${READ}).` };
     const off = Date.parse(c[0]) <= now, shut = !off && c[2] && Date.parse(c[2]) <= now;
-    return { id, name, state: off ? 'off' : 'soon', date: c[0], use: c[1], ...(shut ? { closed: c[2] } : {}), say: shut ? `On Google Cloud it is closed since ${day(c[2])} for new projects and for those that had not used it in the three months before: they get a 404. For the others Google's notice names ${day(c[0])}.` : `Its retirement date on Google Cloud ${off ? 'was' : 'is'} ${day(c[0])}.` };
+    return { id, name, state: off ? 'off' : 'soon', date: c[0], use: c[1], ...(c[3] && { ours: true }), ...(shut ? { closed: c[2] } : {}), say: shut ? `On Google Cloud it is closed since ${day(c[2])} for new projects and for those that had not used it in the three months before: they get a 404. For the others Google's notice names ${day(c[0])}.` : `Its retirement date on Google Cloud ${off ? 'was' : 'is'} ${day(c[0])}.` };
   }
   const e = END.get(name);
   if (!e) return SERVED.has(name) ? { id, name, state: 'on', say: 'Served, with no end date yet.' } : { id, name, state: 'unknown', say: `Not in our list of ${READ}.` };
   const past = Date.parse(e.date) <= now;
   if (e.kind === 'to') return { id, name, state: past ? 'other' : 'soon', date: e.date, use: e.use, say: past ? `Since ${day(e.date)} ${e.use} answers under this name, without an error. New users can get a 404.` : `From ${day(e.date)} ${e.use} answers under this name.` };
-  return { id, name, state: past ? 'off' : 'soon', date: e.date, use: e.use, say: `Google ${past ? 'switched' : 'switches'} it off on ${day(e.date)}.` };
+  return { id, name, state: past ? 'off' : 'soon', date: e.date, use: e.use, ...(e.kind === 'old' && { ours: true }), say: `Google ${past ? 'switched' : 'switches'} it off on ${day(e.date)}.` };
 }
-const NAME = /(?<![\w.-])(?:gemini-(?:\d|live|embedding|helium|omni|nano)[a-z0-9.-]*|text-embedding-004)(?![\w])/g;
+const NAME = /(?<![\w.-])(?:gemini-(?:\d|live|embedding|helium|omni|nano)[a-z0-9.-]*|text-embedding-004)(?![\w])|(?<=["'`/])gemini-pro(?:-vision)?(?=["'`:])/g;
 export const onCloud = text => /vertexai|aiplatform\.googleapis|google[-_]vertex|ChatVertexAI|publishers\/google\/models/i.test(text);
 export function geminiIn(text, now) { // every Gemini model of our list that a text names, once, with its lines
   const src = String(text ?? ''), by = new Map(), cloud = onCloud(src); let line = 1, at = 0;
@@ -89,7 +100,7 @@ export function cloudRefusal(text, now = Date.now()) {
   const place = m[1] || null, publisher = m[2] || 'google', model = m[3], s = geminiStatus(model, now, true), at = placesOf(model), r = (why, say, use = '') => ({ model, place, publisher, why, say, use });
   if (publisher !== 'google' && /^gemini-/.test(model)) return r('publisher', `The address says \`publishers/${publisher}\`. For Gemini it is \`publishers/google\`.`);
   if (publisher !== 'google') return r('partner', `\`${model}\` is a model of a partner (${publisher}), not of Google. It has to be enabled for your project in Model Garden, and it is served in few locations.${/^claude/.test(model) ? ' Some Claude models are switched off there too: https://just-api.ai/claude-model-not-found' : ''}`);
-  if (s.state === 'off' || s.closed) return r('retired', s.closed ? `Google closed \`${model}\` on ${day(s.closed)} for new projects and for those that had not used it in the three months before. Your key and your project are fine.` : `\`${model}\` is off on Google Cloud since ${day(s.date)}.`, s.use);
+  if (s.state === 'off' || s.closed) return r('retired', s.closed ? `Google closed \`${model}\` on ${day(s.closed)} for new projects and for those that had not used it in the three months before. Your key and your project are fine.` : `\`${model}\` is off on Google Cloud since ${day(s.date)}.`, s.ours ? '' : s.use);
   if (at && place && !at.includes(place)) return r('place', `Google does not serve \`${model}\` in \`${place}\`. It is served in ${served(at)}.`);
   if (at) return r('access', `Google's table lists \`${model}\`${place ? ` in \`${place}\`` : ', but not in every location'}. ${place ? 'So look at the project: is it the right one, and is the Vertex AI API enabled there?' : `It is served in ${served(at)}.`}`);
   if (END.has(model) || SERVED.has(model) || /-latest$/.test(model)) return r('other', `We do not find \`${model}\` in Google Cloud's table. It is a name of the Gemini API, with a key from Google AI Studio.`);
@@ -135,7 +146,7 @@ export function geminiCheck(text, now = Date.now()) {
 export function toNew(request, model = '') {
   const b = structuredClone(request), changes = [], notes = [], key = ['generationConfig', 'generation_config', 'config'].find(k => b[k]), g = b[key];
   const lite = /flash-lite/.test(model), drop = (o, k, say) => { if (o && k in o) { delete o[k]; changes.push(say); } };
-  if (b.model) { const s = geminiStatus(b.model); if (s.state === 'other' || s.state === 'off') { b.model = String(b.model).replace(s.name, s.use); changes.push(`\`${s.name}\` is now \`${s.use}\`, the model that ${s.state === 'other' ? 'answers already' : 'Google recommends'}.`); } }
+  if (b.model) { const s = geminiStatus(b.model); if (s.state === 'other' || s.state === 'off') { b.model = String(b.model).replace(s.name, s.use); changes.push(`\`${s.name}\` is now \`${s.use}\`, the model that ${s.state === 'other' ? 'answers already' : s.ours ? 'we would take' : 'Google recommends'}.`); } }
   for (const k of ['temperature', 'topP', 'top_p', 'topK', 'top_k']) drop(g, k, `\`${k}\` is gone. The new models ignore it without a warning.`);
   for (const k of ['candidateCount', 'candidate_count']) if (g && k in g) { if (g[k] > 1) notes.push('You asked for several answers at once. Send the request more than once instead.'); drop(g, k, `\`${k}\` is gone. It is not supported since Gemini 3.`); }
   const t = g?.thinkingConfig ?? g?.thinking_config;
