@@ -39,6 +39,7 @@ export function historyFaults(messages, { model } = {}) {
         if (!isCall(b)) continue;
         if (!GOODID.test(b.id || '')) no(`messages.${i}.content.${j}.id`, `messages.${i}.content.${j}.tool_use.id: String should match pattern '^[a-zA-Z0-9_-]+$'`, 'id');
         if (seen.has(b.id)) no(`messages.${i}.content.${j}`, `messages.${i}.content.${j}: \`tool_use\` ids must be unique`, 'twice'); seen.add(b.id);
+        if (!isObj(b.input)) no(`messages.${i}.content.${j}.input`, `messages.${i}.content.${j}.tool_use.input: ${b.input === undefined ? 'Field required' : 'Input should be an object'}`, 'input');
       }
       const calls = mine.filter(x => isCall(x.b)); if (!calls.length) return;
       const next = T[n + 1], after = next?.role === 'user' ? inTurn(messages, next) : [], lead = after.slice(0, after.findIndex(x => !isResult(x.b)) < 0 ? after.length : after.findIndex(x => !isResult(x.b)));
@@ -86,6 +87,13 @@ export function fixHistory(input, { model } = {}) {
       for (k++; k < messages.length && !(messages[k].role === 'assistant' && blocks(messages[k].content).some(x => isCall(x) && x.id === old)); k++) for (const x of blocks(messages[k].content)) if (isResult(x) && x.tool_use_id === old) x.tool_use_id = id;
     });
   }
+  // The input of a call is an object, also when the tool has no parameters. PHP writes {} as [], others keep the text
+  for (const m of messages) if (m.role === 'assistant' && Array.isArray(m.content)) m.content.forEach((b, j) => {
+    if (!isCall(b) || isObj(b.input)) return; const old = b.input; let now = null;
+    if (old === undefined || old === null || old === '' || (Array.isArray(old) && !old.length)) now = {}; else if (typeof old === 'string') try { const y = JSON.parse(old); if (isObj(y)) now = y; else if (y === null || (Array.isArray(y) && !y.length)) now = {}; } catch { /* cut off: kept as text below */ }
+    b.input = now || { value: old }; if (!now) lost(m);
+    say(`${at(m)}.content.${j}`, `the input of ${b.name || b.id} was ${old === undefined ? 'missing' : JSON.stringify(old).slice(0, 60)}: now ${now ? 'an object' : 'an object that holds it, please look at it'}`);
+  });
   for (let round = 0, was = -1; round < 5 && was !== changes.length; round++) { // One repair can open the way for the next
   was = changes.length;
   // 2. System messages that stand between a call and its result go behind the result
@@ -164,7 +172,7 @@ export function fixHistory(input, { model } = {}) {
 }
 
 // OpenAI's form (tool_calls, role "tool") in Claude's blocks
-const parse = x => { if (isObj(x)) return x; try { const y = JSON.parse(x); return isObj(y) ? y : { value: y }; } catch { return x ? { value: x } : {}; } };
+const parse = x => { if (isObj(x)) return x; try { const y = JSON.parse(x); return isObj(y) ? y : y === null || (Array.isArray(y) && !y.length) ? {} : { value: y }; } catch { return x ? { value: x } : {}; } };
 function claude(messages) {
   if (!messages.some(m => m?.role === 'tool' || m?.role === 'developer' || Array.isArray(m?.tool_calls))) return null;
   return messages.map(m => {

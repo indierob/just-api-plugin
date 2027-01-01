@@ -63,7 +63,7 @@ Since 1 December 2026 Google lets `gemini-3.5-flash-lite` answer for `gemini-2.5
 
 ## Errors of the Claude API
 
-[64 messages, what causes them and what to change](https://github.com/indierob/just-api-plugin/tree/main/claude-errors), with the ones that come after a move to Opus 5.6 or Sonnet 5.6 first.
+[65 messages, what causes them and what to change](https://github.com/indierob/just-api-plugin/tree/main/claude-errors), with the ones that come after a move to Opus 5.6 or Sonnet 5.6 first.
 
 ## Testing an agent
 
