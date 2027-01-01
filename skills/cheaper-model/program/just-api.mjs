@@ -19,6 +19,7 @@ import { models, router } from './lib/models.mjs';
 import { change } from './lib/change.mjs';
 import { workflows } from './lib/workflows.mjs';
 import { reports } from './lib/clients.mjs';
+import { collect } from './lib/collect.mjs';
 import { history } from './lib/conversation.mjs';
 import { explain } from './lib/explain.mjs';
 import { schema } from './lib/schema.mjs';
@@ -91,6 +92,12 @@ const HELP = `Just API ${VERSION}
                                     which AI models end, when and where, and writes a report that you can pass on. Calls no
                                     model, sends nothing
        --from "Your agency"  the name at the top of the reports   --out client-reports   --days 60   --json
+  just-api collect <address>        fills that folder: fetches every workflow of an n8n server, or every scenario that your Make
+                                    account can see, through their own API. Only reads. Your key goes to that server and to
+                                    nobody else: N8N_API_KEY or MAKE_API_TOKEN
+       --client dentist   whose server it is   --by tag   one server for all clients: by tag or folder in n8n, by folder or
+                  organization in Make, which otherwise goes by team   --active  only what is switched on   --out clients
+                  A file with several servers instead of the address: just-api collect sources.json
   just-api n8n [files or folder]    writes copies of your n8n workflows that run with GPT-6 Luna in place of the OpenAI
                                     models that end, such as GPT-4o on 14 January 2027. Calls no model, sends nothing.
        --out n8n-repaired   the folder for the copies. The originals stay as they are   --json
@@ -139,7 +146,7 @@ const argv = process.argv.slice(2), command = argv[0];
 // For `test`, 1 means that the agent got worse. So everything that keeps the test from running ends with 2.
 const fail = m => { console.error(m); process.exit(command === 'test' ? 2 : 1); };
 const flag = (name, otherwise) => { const i = argv.indexOf('--' + name); return i < 0 ? otherwise : argv[i + 1]; };
-const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && (!(all[i - 1] || '').startsWith('--') || /^--(json|docs|list|save|always|strict|lines|older|calendar|update|openrouter|openai)$/.test(all[i - 1]))); // These take no value.
+const plain = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && (!(all[i - 1] || '').startsWith('--') || /^--(json|docs|list|save|always|strict|lines|older|calendar|update|openrouter|openai|active)$/.test(all[i - 1]))); // These take no value.
 
 async function read(where, base = process.cwd()) {
   let text;
@@ -651,6 +658,7 @@ else if (command === 'models' && argv.includes('--openrouter')) await router({ d
 else if (command === 'models' && (argv.includes('--fix') || argv.includes('--write'))) await change({ dir: plain[0], write: argv.includes('--write'), json: argv.includes('--json'), licensed, needs, fail });
 else if (command === 'models') await models({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), docs: argv.includes('--docs'), openai: argv.includes('--openai'), fail });
 else if (command === 'clients') await reports({ dir: plain[0], out: flag('out'), from: flag('from'), days: flag('days'), json: argv.includes('--json'), licensed, needs, fail });
+else if (command === 'collect') await collect({ what: plain[0], out: flag('out'), by: flag('by'), client: flag('client'), active: argv.includes('--active'), fail });
 else if (command === 'n8n') workflows({ paths: plain, out: flag('out'), older: argv.includes('--older'), calendar: argv.includes('--calendar'), json: argv.includes('--json'), fail });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);

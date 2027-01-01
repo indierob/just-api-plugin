@@ -283,6 +283,24 @@ It names the models of OpenAI, Anthropic and Google that are off or have an end 
 
 The list of all clients is free, with the reports for the two most urgent ones. The same check in the browser: https://just-api.ai/ai-agency-client-check
 
+### Fetch the workflows yourself: `just-api collect`
+
+```
+just-api collect https://n8n.dentist.example --client dentist
+just-api collect https://eu1.make.com
+just-api collect sources.json
+```
+
+This fills `clients/`. It fetches every workflow of an n8n server, or the blueprint of every scenario that your Make account can see, through their own API. It only reads. Each key goes to its own server and to nobody else, and it follows no redirect. It costs nothing.
+
+- **Keys:** `N8N_API_KEY` (in n8n: Settings, n8n API, Create an API key, scopes `workflow:list` and `workflow:read`) and `MAKE_API_TOKEN` (in Make: your picture, Profile, API, Add token, scopes `organizations:read`, `teams:read` and `scenarios:read`). Set them as variables or write them into a file `.env` in the folder where you start it.
+- **Whose workflow it is:** for n8n, `--client` gives the name. If one server holds all clients, use `--by tag` or `--by folder` (the topmost folder; needs the scope `folder:list` and n8n 2). In Make each team is a client, and an organisation with only one team goes by its own name. `--by folder` and `--by organization` change that.
+- **Several servers:** a file such as `{"dentist": {"address": "https://n8n.dentist.example", "key": "DENTIST_KEY"}, "shared": {"address": "https://n8n.agency.example", "key": "AGENCY_KEY", "by": "tag"}}`. `key` is the name of the variable, not the key itself. The `.env` beside the file is read.
+- **What it takes:** of n8n the published version, because that is what runs, and no archived workflows. `--active` leaves out what is switched off. Saved test data is not fetched.
+- **Again next week:** files that it wrote earlier, and whose workflow is gone or has a new name, are removed. Other files in the folder stay. If a server does not answer, nothing changes for it, and the command ends with exit code 1.
+
+Tried on real servers with n8n 1.123.112, 2.50.20 and 3.8.0. The part for Make and the folders of n8n follow their documentation of 1 January 2027; we have no account at Make.
+
 **With OpenRouter:** `just-api models --openrouter` compares the names in your files, such as `openai/gpt-4.1-mini`, with OpenRouter's public list. It shows which are no longer there, which have an end date, and what could take their place. `--days 30` ends with exit code 1 here too. It loads the list from openrouter.ai and asks there for names that are not on it. Nothing else of your files is sent.
 
 The dates were read on 28 December 2026. A Claude model that is newer than the list is shown as “Not in our list”. An OpenAI name that the list does not know is left out.
