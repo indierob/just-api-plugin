@@ -18,6 +18,7 @@ import { migrate } from './lib/migrate.mjs';
 import { models, router } from './lib/models.mjs';
 import { change } from './lib/change.mjs';
 import { workflows } from './lib/workflows.mjs';
+import { reports } from './lib/clients.mjs';
 import { history } from './lib/conversation.mjs';
 import { explain } from './lib/explain.mjs';
 import { schema } from './lib/schema.mjs';
@@ -85,6 +86,11 @@ const HELP = `Just API ${VERSION}
        --openai   takes the end dates from OpenAI's own list, now, with your OPENAI_API_KEY. So it also knows what was
                   announced after this version. OpenAI gets the key and nothing of your project
        --openrouter  the names of OpenRouter, compared with its public list: gone, going, and what could take their place
+  just-api clients <folder>         for agencies: a folder with one folder for every client, with their code, n8n workflows, WordPress
+                                    plugins (.zip) or files exported from Make, Zapier, Flowise and Dify. Says for each client
+                                    which AI models end, when and where, and writes a report that you can pass on. Calls no
+                                    model, sends nothing
+       --from "Your agency"  the name at the top of the reports   --out client-reports   --days 60   --json
   just-api n8n [files or folder]    writes copies of your n8n workflows that run with GPT-6 Luna in place of the OpenAI
                                     models that end, such as GPT-4o on 14 January 2027. Calls no model, sends nothing.
        --out n8n-repaired   the folder for the copies. The originals stay as they are   --json
@@ -124,7 +130,7 @@ const HELP = `Just API ${VERSION}
 
 The test file defaults to just-api.json. You need Node 20 or later and Claude Code, signed in or with ANTHROPIC_API_KEY.
 For OpenAI models you need OPENAI_API_KEY instead, for Gemini GEMINI_API_KEY, for models at OpenRouter OPENROUTER_API_KEY.
-Without a license, a run covers the first 2 tasks of your test, 2 commits, 2 bugs or 5 corrected files. Licenses: https://just-api.ai/runner`;
+Without a license, a run covers the first 2 tasks of your test, 2 commits, 2 bugs, 5 corrected files or the reports for 2 clients. Licenses: https://just-api.ai/runner`;
 // What to say when a run stops at the free limit. A machine whose free key has ended is not offered another.
 const needs = l => 'need a license, $99 once: https://just-api.ai/runner' + (l.why ? '' : '\nOr take the limit away for 14 days, free and without an account: just-api trial');
 const FREE = 2, KEY_FILE = join(homedir(), '.just-api-license'), KEY = /^txn_[a-z0-9]{26}$/;
@@ -644,6 +650,7 @@ else if (command === 'migrate') migrate({ dir: plain[0], to: flag('to'), json: a
 else if (command === 'models' && argv.includes('--openrouter')) await router({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), docs: argv.includes('--docs'), fail });
 else if (command === 'models' && (argv.includes('--fix') || argv.includes('--write'))) await change({ dir: plain[0], write: argv.includes('--write'), json: argv.includes('--json'), licensed, needs, fail });
 else if (command === 'models') await models({ dir: plain[0], days: flag('days'), json: argv.includes('--json'), docs: argv.includes('--docs'), openai: argv.includes('--openai'), fail });
+else if (command === 'clients') await reports({ dir: plain[0], out: flag('out'), from: flag('from'), days: flag('days'), json: argv.includes('--json'), licensed, needs, fail });
 else if (command === 'n8n') workflows({ paths: plain, out: flag('out'), older: argv.includes('--older'), calendar: argv.includes('--calendar'), json: argv.includes('--json'), fail });
 else if (command === 'accept') cmdAccept(file);
 else if (command === 'report') await cmdReport(file);

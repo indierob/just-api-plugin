@@ -271,6 +271,18 @@ What it leaves, it lists with the reason: Azure and other addresses, comparisons
 
 Looking is free. Without a license it writes five files per run. The new model gives other answers even with the same settings, so test your agent afterwards.
 
+## For agencies: all clients at once
+
+```
+just-api clients clients/ --from "Your agency"
+```
+
+`clients/` holds one folder for every client, with what you run for them: code, n8n workflows, blueprints from Make, exported Zaps, Flowise flows, Dify apps (`.yml` or `.ifpkg`) and WordPress plugins (`.zip`). A file that lies beside the folders counts as a client of its own. The command prints one line for each client and writes three things into `client-reports`: `index.html` with all clients, one report for each client that you can pass on, and `places.csv` with every place.
+
+It names the models of OpenAI, Anthropic and Google that are off or have an end date, with the step or the line where they stand and what to do. Names in tests, examples and remarks are left out. Of a WordPress plugin it says that it stops only where every model that it names ends. With `--days 60` it ends with exit code 1 if something is off or stops within 60 days. `--json` prints the result as data, `--out` chooses another folder. It calls no model and sends nothing.
+
+The list of all clients is free, with the reports for the two most urgent ones. The same check in the browser: https://just-api.ai/ai-agency-client-check
+
 **With OpenRouter:** `just-api models --openrouter` compares the names in your files, such as `openai/gpt-4.1-mini`, with OpenRouter's public list. It shows which are no longer there, which have an end date, and what could take their place. `--days 30` ends with exit code 1 here too. It loads the list from openrouter.ai and asks there for names that are not on it. Nothing else of your files is sent.
 
 The dates were read on 28 December 2026. A Claude model that is newer than the list is shown as “Not in our list”. An OpenAI name that the list does not know is left out.
