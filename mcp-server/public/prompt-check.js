@@ -14,6 +14,8 @@ const FRESH = /out[- ]of[- ]date|outdated|\bstale\b|no longer (true|right|valid|
 // Words for which the agent has to know the day, and signs that something tells it
 const TIMELY = /\b(latest|newest|most recent|recent(ly)?|up[- ]to[- ]date|news|today|tomorrow|yesterday|tonight|upcoming|overdue|(this|last|next) (week|month|quarter|year)|(days?|weeks?|months?) ago|(within|until|at least|less than|more than) \d+ (hours?|days?|weeks?|months?))\b/i;
 const DATED = /\b(today|(current|the) (date|time|day)|now)['’”"]*s?( date)? ?(is|:|=)|\bcurrent[_ ]?(date|time)|\bdate:|(\{|<|%|\$)[^}>%\n]{0,40}\b(date|today|now|time)|_(date|today|now)\b|\b20\d\d-\d\d-\d\d\b|\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* 20\d\d|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}, 20\d\d/i;
+// A year or a day that somebody wrote by hand. “If the current year is 2026” is an example, not a statement.
+const BY_HAND = /(?<!\b(?:if|when|suppose|example)[^.\n]{0,30})\b(?:(?:the )?(?:current|this) year(?: is|:| ?=)|the year is|it is (?:now|currently)|today(?:['’]s date)? is|today:|(?:the )?current date(?: is|:))\W{0,4}[^.\n]{0,24}?\b(20\d\d)\b(?:-\d\d-\d\d)?/gi;
 const CLOCK = /\b(current|todays?|get) (date|time|datetime)\b|\b(clock|now)\b/i, SINCE = /^(start|from|since|after|end|to|until|before|published)_?(date|at|time)?$|date/i;
 const NAMED = /\b(check|make sure|confirm|verify)\b[^.\n]{0,60}\b(name|belongs|customer|owner|right (one|record))\b|\bbefore you (change|update|edit|cancel|delete)[^.\n]{0,40}\blook\b/i;
 const KINDS = [['invoice', 'invoices?'], ['bill', 'bills?'], ['order', '(?<!purchase )orders?'], ['purchase order', 'purchase orders?'], ['quote', '(?:quotes?|quotations?|estimates?)'], ['credit note', 'credit notes?'], ['ticket', 'tickets?']];
@@ -45,7 +47,7 @@ function sentence(text, from, to) {
   return [text.slice(a, from), text.slice(from, z)].map((s, i) => (i ? s.trimEnd() : s.trimStart().replace(/^[-*•]\s+/, '')));
 }
 
-export function checkPrompt(input, toolsInput) {
+export function checkPrompt(input, toolsInput, now = Date.now()) {
   const { text, tools } = read(input, toolsInput), found = [], fine = [];
   const described = tools.map(t => String(t.description ?? '')), all = [text, ...described].join('\n');
   const names = tools.map(t => plain(t.name)), words = text.split(/\s+/).filter(Boolean).length;
@@ -130,9 +132,16 @@ export function checkPrompt(input, toolsInput) {
   // 8. The date of today. Code or a library may add it, so this is a question.
   const news = tools.find(t => /\b(web|news|internet)\b/i.test(plain(t.name)) && /\bsearch\b/i.test(plain(t.name))) || tools.find(t => byWords(t) && Object.keys((t.input_schema ?? t.inputSchema)?.properties ?? {}).some(k => SINCE.test(k)));
   const timely = text.match(TIMELY)?.[0], told = DATED.test(text) || names.some(x => CLOCK.test(x));
-  if (timely || news || told) add(!told, {
+  const day = new Date(now).toISOString().slice(0, 10), old = [...all.matchAll(BY_HAND)].find(m => m[1] < day.slice(0, 4));
+  if (old) add(true, {
+    id: 'old_year', ask: true, title: `It is ${day.slice(0, 4)}, and the text says ${old[1]}`,
+    do: `It says “${old[0].trim()}”. If somebody wrote that by hand, delete it, and let your code write “Today is ${day}.” when a conversation begins.`,
+    why: 'With “The current year is 2026.” and no date, Claude looked for conferences that are coming up, and in 11 of 12 runs asked only for 2026. We tried it on 1 January 2027 with four models.',
+    after: 'With the date of the day it asked for 2027 in 12 of 12.', details: SITE + '/claude-current-date#by-hand',
+  });
+  else if (timely || news || told) add(!told, {
     id: 'no_date', ask: true, title: 'Does your code tell Claude today’s date?',
-    do: `The ${timely ? `instructions say “${timely}”` : `tool ${news?.name} looks for new things`}, and Claude does not know the date. Let your code write “Today is 2026-12-28.” when a conversation begins. Do not change it later in the same conversation.`,
+    do: `The ${timely ? `instructions say “${timely}”` : `tool ${news?.name} looks for new things`}, and Claude does not know the date. Let your code write “Today is ${day}.” when a conversation begins. Do not change it later in the same conversation.`,
     why: 'When nobody told it the date, Haiku 5.5 looked for the latest news with a past year in 56 of 100 searches.',
     after: 'With the date it never did, in 100 searches.', details: SITE + '/claude-current-date',
   }, 'Something tells Claude the date');

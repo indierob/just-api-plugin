@@ -1,7 +1,7 @@
 // Which Gemini names answer as another model, which are off, and what the newer models ignore or refuse. Runs in the browser and on a server.
 // All dates and rules are Google's: https://aistudio.google.com/docs/deprecations and https://aistudio.google.com/docs/whats-new-gemini-3.6
 // Nothing here was sent to the real API. Google Cloud has its own dates: CLOUD.
-export const READ = '31 December 2026', SOURCE = 'https://aistudio.google.com/docs/deprecations', PAGE = 'https://just-api.ai/gemini-2-5-flash-no-longer-available';
+export const READ = '1 January 2027', SOURCE = 'https://aistudio.google.com/docs/deprecations', PAGE = 'https://just-api.ai/gemini-2-5-flash-no-longer-available';
 // [kind, date, the model that answers or that Google recommends, names]. "to": requests go on to that model without an error. "off": no answer.
 const T = `to 2026-12-01 gemini-3.5-flash-lite gemini-2.5-flash
 to 2026-12-01 gemini-3.8-flash gemini-2.5-pro
@@ -106,7 +106,7 @@ const RULES = [
   { re: /\bthinking_?budget\b/i, does: 'replaced', say: `Made for Gemini 2.5. ${LEVEL}` },
   { re: /\bthinking_?level\b["'`]?\s*[:=]\s*["'`]?\w*\.?minimal/i, only: /^gemini-(3\.8-flash|4-)/, does: 'refused', say: '3.8 Flash and most Gemini 4 models refuse `minimal`. The lowest level is `low`.' },
 ];
-// Dollars for a million tokens of text, standard speed, from Google's price list: input, output, cached input. 3.8 and 3.6 Flash cost twice as much from 1 January 2027.
+// Dollars for a million tokens of text, standard speed, from Google's price list: input, output, cached input. 3.8 and 3.6 Flash cost twice as much since 1 January 2027.
 const PRICES = { 'gemini-4-carbon': [4, 20, 0.2], 'gemini-4-neon': [3, 15, 0.15], 'gemini-4-hydrogen': [1.5, 7.5, 0.075], 'gemini-helium': [1.5, 7.5, 0.075], 'gemini-3.5-flash-lite': [0.3, 2.5, 0.03], 'gemini-3.1-flash-lite': [0.25, 1.5, 0.025], 'gemini-3-flash-preview': [0.5, 3, 0.05], 'gemini-2.5-flash-lite': [0.1, 0.4, 0.01] }, UP = '2027-01-01';
 export function geminiPrice(id, now = Date.now()) {
   const s = geminiStatus(id, now), name = s.state === 'other' ? s.use : s.name;
