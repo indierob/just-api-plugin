@@ -9,6 +9,7 @@
 | `Unsupported parameter: 'temperature' is not supported with this model.` | While the model reasons, and it does unless you say `none`. `top_p` too | Take it out, or `reasoning_effort: "none"` where the model takes that |
 | `On this model, function tools conflict with the default 'reasoning_effort' in Chat Completions.` | GPT-5.6 and GPT-6 models with tools | `reasoning_effort: "none"`, or the Responses API. [Which way is open for your model](https://just-api.ai/openai-function-tools-reasoning-effort) |
 | `Function tools with reasoning_effort are not supported for gpt-6-luna in /v1/chat/completions.` | The same error, until about 22 December 2026 | The same |
+| `System.ClientModel.ClientResultException: HTTP 400 (invalid_request_error: ) Parameter: reasoning_effort` | The same error in .NET: Microsoft.Extensions.AI, Agent Framework, Semantic Kernel | `Reasoning = new() { Effort = ReasoningEffort.None }` in the `ChatOptions`. [All three, old and new releases](https://just-api.ai/openai-function-tools-reasoning-effort#csharp) |
 | `Unsupported value: 'reasoning_effort' does not support 'none' with this model. Supported values are: 'low', 'medium', 'high', and 'xhigh'.` | GPT-6 Astra, GPT-6.1 Sol, GPT-6.2 Sol and Astra, GPT-6.3 Astra | With tools: the Responses API. Without tools: `low` |
 | `Unsupported parameter: 'stop' is not supported with this model.` | GPT-6 Luna and GPT-6.3 Astra | Take it out, and cut the answer in your own code |
 
