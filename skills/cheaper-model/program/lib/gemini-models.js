@@ -22,7 +22,7 @@ off 2026-06-01 gemini-3.6-flash gemini-2.0-flash gemini-2.0-flash-001
 off 2026-06-01 gemini-3.1-flash-lite gemini-2.0-flash-lite gemini-2.0-flash-lite-001
 off 2026-05-25 gemini-3.1-flash-lite gemini-3.1-flash-lite-preview
 off 2026-03-31 gemini-3.1-flash-lite gemini-2.5-flash-lite-preview-09-2025
-off 2026-03-09 gemini-3.1-pro-preview gemini-3-pro-preview
+to 2026-03-09 gemini-3.1-pro-preview gemini-3-pro-preview
 off 2026-02-17 gemini-3.5-flash-lite gemini-2.5-flash-preview-09-2025
 off 2026-01-15 gemini-nano-banana-3 gemini-2.5-flash-image-preview
 off 2026-01-14 gemini-embedding-2 text-embedding-004
@@ -106,6 +106,38 @@ export function cloudRefusal(text, now = Date.now()) {
   if (END.has(model) || SERVED.has(model) || /-latest$/.test(model)) return r('other', `We do not find \`${model}\` in Google Cloud's table. It is a name of the Gemini API, with a key from Google AI Studio.`);
   return r('unknown', `We do not find \`${model}\` in Google Cloud's table of models. It may be off there, or the name has a typing mistake.`);
 }
+// Google's own library asks another version of the API since 3.0.0 (6 November 2026, Python and JavaScript): v1, before v1beta. The names with -latest and -preview, speech, Live API and
+// context caching are only on v1beta. https://github.com/googleapis/python-genai/blob/main/CHANGELOG.md and https://aistudio.google.com/api-reference/api-versions
+export const VERSION_PAGE = 'https://just-api.ai/gemini-model-not-found-api-version';
+const BETA = /-latest$|-preview(?:-|$)|-tts(?:-|$)|^gemini-(?:live|omni)|-live(?:-|$)/, SET = "`http_options=types.HttpOptions(api_version='v1beta')`, in JavaScript `apiVersion: 'v1beta'`";
+// The 404 of the Gemini API, read from its text: { model, version, why, say, use }
+export function apiRefusal(text, now = Date.now()) {
+  const src = String(text ?? ''), m = /models\/([\w.:/-]+?)[`'"\\]*\s+is not found for API version\s+(v\d\w*)(?:,? or is not supported for\s+(\w+))?/i.exec(src) || /not found:\s+models\/([\w.:/-]+?)[`'"\\]*\s+for api version\s+(v\d\w*)/i.exec(src);
+  if (!m) return null;
+  const model = m[1], version = m[2], call = m[3] || '', s = geminiStatus(model, now), r = (why, say, use = '') => ({ model, version, why, say, use }), preview = `${model}-preview`;
+  const onBeta = n => version === 'v1' && BETA.test(n) ? ` It is only on \`v1beta\`, so set the version too: ${SET}.` : '';
+  if (/[:/]/.test(model)) return r('prefix', `The name has the prefix of a library or a gateway in it. Google knows it without: \`${model.split(/[:/]/).pop()}\`.`);
+  if (!/^(gemini|gemma|imagen|veo|lyria|text-embedding|embedding|aqa|learnlm|nano|genie)/.test(model)) return r('maker', `\`${model}\` is not a model of Google. The request went to the wrong maker: look at the provider and at the address in your settings.`);
+  if (s.state === 'off' && version === 'v1' && BETA.test(model)) return r('off', `\`${model}\` is an old name, and \`v1\` has no names with \`-preview\` or \`-latest\`. Google's list says that it was switched off on ${day(s.date)}.`, s.use);
+  if (s.state === 'off') return r('off', `Google switched \`${model}\` off on ${day(s.date)}. No version of the API has it any more.`, s.use);
+  if (version === 'v1' && BETA.test(model)) return r('version', `\`${model}\` is only on \`v1beta\`, and your request went to \`v1\`. Google's library does that by itself since version 3.0 of 6 November 2026. Set the version: ${SET}. Or ask for a model with a fixed name, such as \`gemini-3.8-flash\`.`);
+  if (/embedding/.test(model) && /generate/i.test(call)) return r('method', `\`${model}\` makes vectors and writes no text. Call \`embedContent\` for it, and a text model for \`${call}\`.`);
+  if (/bidi/i.test(call) && !/live/.test(model)) return r('method', `The request came from the Live API, and \`${model}\` does not speak it. Take a live model, for example \`gemini-live-1\`.`);
+  if (/^generate|^stream/i.test(call) && /live/.test(model)) return r('method', `\`${model}\` is made for the Live API. For \`${call}\` take a text model.`);
+  if (SERVED.has(preview) || (END.has(preview) && geminiStatus(preview, now).state !== 'off')) return r('name', `Google's list has no \`${model}\`. There the name is \`${preview}\`.${onBeta(preview)}`);
+  if (s.state === 'other') return r('new', `Since ${day(s.date)} Google answers this name with \`${s.use}\`. Projects that had not used it before can get a 404 instead.`, s.use);
+  if (s.state === 'on' || s.state === 'soon') return r('served', `Google's list has \`${model}\`. So look at the address and at the key: ask \`GET https://generativelanguage.googleapis.com/v1beta/models\` with the same key, and see whether the name is there.`);
+  return r('unknown', `We do not find \`${model}\` in Google's list. The name may have a typing mistake, or it is newer than our list (${READ}). \`GET https://generativelanguage.googleapis.com/v1beta/models\` shows the names that your key can use.`);
+}
+// Code that makes a client of Google's library without a version, and then asks for something that only v1beta has: [{ lines, does: 'version', say }]
+const CLIENT = /\bgenai\.(?:Client|NewClient)\(|\bnew GoogleGenAI\(|\bGoogleGenAIChatGenerator\(/;
+function onlyBeta(src) {
+  if (!CLIENT.test(src) || /api_?version/i.test(src) || onCloud(src)) return [];
+  const rows = src.split('\n'), code = l => !/^\s*(#|\/\/|\*)/.test(l), names = new Set();
+  const lines = rows.flatMap((l, i) => { if (!code(l)) return []; const got = [...l.matchAll(/["'`](?:models\/)?(gemini-[a-z0-9.-]+)["'`]/g)].map(m => m[1]).filter(n => BETA.test(n) && geminiStatus(n).state !== 'off'); got.forEach(n => names.add(n)); return got.length ? [i + 1] : []; });
+  const calls = rows.flatMap((l, i) => code(l) && /\bcaches\.create\(|\blive\.connect\(/.test(l) ? [i + 1] : []), why = "Google's library asks `v1` since its version 3.0 (6 November 2026), and ";
+  return [...(lines.length ? [{ lines, does: 'version', say: `${why}${and(ticks([...names]))} ${names.size > 1 ? 'are' : 'is'} only on \`v1beta\`: a 404. Set the version: ${SET}.` }] : []), ...(calls.length ? [{ lines: calls, does: 'version', say: `${why}${calls.some(i => /caches/.test(rows[i - 1])) ? 'context caching' : 'the Live API'} is only on \`v1beta\`. Set the version: ${SET}.` }] : [])];
+}
 // The rules of 3.5 Flash, 3.5 Flash-Lite, 3.6, 3.7, 3.8 and Gemini 4. The rest still takes the old settings.
 const strict = name => /^gemini-(3\.[5-8]-flash|4-|helium)/.test(name) && !/tts|live|image/.test(name);
 const answers = (id, now, cloud) => { const s = geminiStatus(id, now, cloud); return s.state === 'other' || s.state === 'off' ? s.use : s.name; };
@@ -139,7 +171,8 @@ export function geminiCheck(text, now = Date.now()) {
     const rows = src.split('\n'), bare = names.length && !/["'`]global["'`]/.test(src) ? rows.flatMap((l, i) => /(?:\}|%s|["'`]\s*\+\s*["'`])-aiplatform\.googleapis\.com/.test(l) && !/^\s*(#|\/\/|\*)/.test(l) ? [i + 1] : []) : [];
     if (bare.length) look.push({ lines: bare, does: 'address', say: 'With `global` this address does not exist. There it is `https://aiplatform.googleapis.com`, without a location in front. For `us` and `eu` Google documents `https://aiplatform.us.rep.googleapis.com` and `https://aiplatform.eu.rep.googleapis.com`.' });
   }
-  const refused = cloudRefusal(src, now);
+  if (!body) look.push(...onlyBeta(src));
+  const refused = cloudRefusal(src, now) || apiRefusal(src, now);
   return { cloud, models, late, look, ...(refused ? { refused } : {}), ...(body ? { request: toNew(body, runs.find(strict)) } : {}) };
 }
 // A generateContent request, rewritten so that a model from 3.5 Flash on takes it. The model is in the address, so it can be missing in the body.

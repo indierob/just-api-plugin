@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { filesOf, readable, SKIP } from './migrate.mjs';
 import { modelsIn, READ, statusOf } from './status.js';
 import { behind, day, GUARDS, guarded, NAMES, openaiIn, openaiStatus, unnamed } from './openai-models.js';
-import { CLOUDPAGE, geminiCheck, geminiStatus, PAGE as GEMINI, READ as GREAD } from './gemini-models.js';
+import { VERSION_PAGE, CLOUDPAGE, geminiCheck, geminiStatus, PAGE as GEMINI, READ as GREAD } from './gemini-models.js';
 import { LIST, ONE, routerCheck } from './openrouter.js';
 import { lost } from './signature.js';
 
@@ -117,9 +117,11 @@ export async function models({ dir = '.', days, json, docs, openai, fail, log = 
   const bare = r.unsigned ?? [];
   if (bare.length) log(`\nMay lose the signature of Gemini's function calls\n  Since 1 December 2026 Gemini 3 models answer under gemini-2.5-flash and gemini-2.5-pro too. They refuse the request\n  after a tool call when the call comes back without its signature: 400 "missing a thought_signature". ${SIGN}`);
   for (const say of new Set(bare.map(s => s.say))) { const at = bare.filter(s => s.say === say).map(s => `${s.file}:${s.line}`); log(`\n  ${at.slice(0, 5).join(', ')}${at.length > 5 ? ` and ${at.length - 5} more (just-api models --json)` : ''}\n      ${say.replace(/`/g, '')}`); }
-  const spot = (r.settings ?? []).filter(s => /absent|address/.test(s.does)), set = (r.settings ?? []).filter(s => !spot.includes(s));
+  const spot = (r.settings ?? []).filter(s => /absent|address/.test(s.does)), beta = (r.settings ?? []).filter(s => s.does === 'version'), set = (r.settings ?? []).filter(s => !spot.includes(s) && !beta.includes(s));
   if (spot.length) log(`\nGoogle Cloud does not have the new Gemini model there\n  The error is 404 "Publisher model … was not found": ${CLOUDPAGE}`);
   for (const say of new Set(spot.map(s => s.say))) { const at = spot.filter(s => s.say === say).map(s => `${s.file}:${s.line}`); log(`\n  ${at.slice(0, 5).join(', ')}${at.length > 5 ? ` and ${at.length - 5} more (just-api models --json)` : ''}\n      ${say.replace(/`/g, '')}`); }
+  if (beta.length) log(`\nOnly on v1beta of the Gemini API\n  With google-genai 3.0 or later the error is 404 "is not found for API version v1": ${VERSION_PAGE}`);
+  for (const say of new Set(beta.map(s => s.say))) { const at = beta.filter(s => s.say === say).map(s => `${s.file}:${s.line}`); log(`\n  ${at.slice(0, 5).join(', ')}${at.length > 5 ? ` and ${at.length - 5} more (just-api models --json)` : ''}\n      ${say.replace(/`/g, '')}`); }
   if (set.length) log(`\nSettings that newer Gemini models ignore or refuse\n  Gemini 2.5 took them, and the models that answer in its place do not: ${GEMINI}`);
   for (const say of new Set(set.map(s => s.say))) { const at = set.filter(s => s.say === say).map(s => `${s.file}:${s.line}`); log(`\n  ${at.slice(0, 5).join(', ')}${at.length > 5 ? ` and ${at.length - 5} more (just-api models --json)` : ''}\n      ${say.replace(/`/g, '')}`); }
   if (old.length) log(`\nLooks at the model's name, and knows GPT-5 but not GPT-6\n  With gpt-6-luna such a place sends what an old model takes, for example max_tokens, and the API refuses it.\n  Tools need one more step: ${NAMES}`);

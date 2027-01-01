@@ -6,6 +6,8 @@ Since 1 December 2026 the Gemini API passes the old names on: `gemini-3.5-flash-
 | --- | --- | --- |
 | `Function call is missing a thought_signature in functionCall parts.` | 400 on the first request after a tool call | Send the model's turn back exactly as it came, or update the library. Both are below |
 | `This model models/gemini-2.5-flash is no longer available to new users.` | 404 for a key that never used Gemini 2.5. The same code works for a colleague | [The new name and the settings that change with it](https://just-api.ai/gemini-2-5-flash-no-longer-available) |
+| `models/gemini-flash-latest is not found for API version v1, or is not supported for generateContent.` | 404 after an update to google-genai 3.0 or later, Python and JavaScript. It asks `v1`, and names with `-latest` and `-preview` are only on `v1beta` | `export GOOGLE_GENAI_API_VERSION=v1beta`, or `http_options=types.HttpOptions(api_version="v1beta")`. [Which libraries do it](https://just-api.ai/gemini-model-not-found-api-version) |
+| `ModuleNotFoundError: No module named 'httpx'` | The same update. google-genai 3.0 installs `httpx2` and no longer `httpx` | `pip install httpx`, and name it in `requirements.txt` |
 | `Requests ending with a model turn are not supported.` | 400 when you start the answer yourself, for example with `{` to get JSON | End with a user turn, and use a response schema |
 | `Thinking budget does not map to any valid thinking level.` | 400 for some values of `thinking_budget`, for example 0 | `thinking_level`. 3.5 Flash-Lite takes `minimal`, 3.8 Flash starts at `low` |
 | `Malformed_Function_Call` | The prompt asks for XML or YAML text before each tool call | Give the model a tool for its notes |
