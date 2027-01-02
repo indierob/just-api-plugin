@@ -15,6 +15,7 @@
 | `ModuleNotFoundError: No module named 'httpx'` | `openai` 3.0 for Python (12 August 2026) brings `httpx2` and no longer `httpx` | Your file: `import httpx2 as httpx`. A library: `pip install httpx`. [All of it](https://just-api.ai/openai-python-3-httpx2-errors) |
 | ``TypeError: Invalid timeout: expected a number, `None`, a tuple or `httpx2.Timeout` `` | The same update. A `httpx.Timeout` in `OpenAI(timeout=…)` | `httpx2.Timeout(…)` or `openai.Timeout(…)` |
 | `Connection error.` with `CERTIFICATE_VERIFY_FAILED` below it | The same update. `openai` 3 takes the certificates of the machine, and a small container has none | [Install `ca-certificates`](https://just-api.ai/openai-python-3-httpx2-errors#certificates) |
+| `ValueError: OpenAI is retiring 'gpt-4o-mini-tts' on January 6, 2027. Use openai.TTS(model="gpt-realtime-2.1-mini") instead. Realtime may rephrase the input.` | LiveKit Agents 1.9.8 for Python (31 December 2026), as soon as your code names `tts-1`, `tts-1-hd` or `gpt-4o-mini-tts` | The new model, and another voice in place of `nova`, `onyx` or `fable`. [All the ways](https://just-api.ai/openai-tts-shutdown#livekit) |
 
 GPT-6 Luna is OpenAI's replacement for GPT-4o and GPT-4.1. This request has tools, and it takes a temperature because the model does not reason:
 

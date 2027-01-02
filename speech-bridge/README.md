@@ -35,6 +35,8 @@ client = OpenAI(base_url="http://127.0.0.1:8790/v1")
 tts = openai.TTS(base_url="http://127.0.0.1:8790/v1")
 ```
 
+LiveKit Agents 1.9.8 for Python (31 December 2026) refuses the old names at once: `ValueError: OpenAI is retiring 'gpt-4o-mini-tts' on January 6, 2027. Use openai.TTS(model="gpt-realtime-2.1-mini") instead. Realtime may rephrase the input.` With a `base_url` of your own it does not, so `openai.TTS(model="tts-1", voice="nova", base_url="http://127.0.0.1:8790/v1")` keeps working through this bridge. We ran that with 1.9.8 on 2 January 2027. [The ways without a bridge](https://just-api.ai/openai-tts-shutdown#livekit).
+
 ```
 curl http://127.0.0.1:8790/v1/audio/speech -H "Authorization: Bearer $OPENAI_API_KEY" \
   -d '{"model":"tts-1","voice":"nova","input":"Your table is booked for eight."}' -o eight.mp3
