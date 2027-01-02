@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { filesOf, readable, SKIP } from './migrate.mjs';
 import { changeCode, kindOf } from './change-code.js';
 import { openaiIn } from './openai-models.js';
+import { FIRST_PAGE, firstItem } from './first-item.js';
 
 export const FREE_FILES = 5;
 const PINS = /(^|\/)(requirements[\w.-]*\.(txt|in)|constraints[\w.-]*\.txt|pyproject\.toml|Pipfile|setup\.(py|cfg)|environment\.ya?ml)$/i;
@@ -25,7 +26,7 @@ export function changesOf(dir, { files = filesOf(dir) } = {}) {
     if (pin) for (const p of pinned(text)) pins.push({ file, ...p });
     if (!/gpt-|["'`]o[134]|ChatOpenAI/.test(text)) continue;
     if (!kind) { const m = openaiIn(text).filter(x => ['off', 'soon'].includes(x.state) && /^(gpt-\d|chatgpt|o\d)/.test(x.id) && !/realtime|audio|transcribe|tts|image/.test(x.id)); if (m.length) others.push({ file, line: Math.min(...m.flatMap(x => x.lines)), models: m.map(x => x.id) }); continue; }
-    const r = changeCode(text, kind); if (r.done.length || r.left.length) out.push({ file, done: r.done, left: r.left, ...(r.done.length && { text: r.text }) }); }
+    const r = changeCode(text, kind); if (r.done.length || r.left.length) out.push({ file, done: r.done, left: r.left, ...(r.done.length && { text: r.text }), ...(r.done.length && kind !== 'ipynb' && firstItem(text, file).length && { reads: firstItem(text, file).map(f => f.line) }) }); }
   // Only the requirements that stand above a file that changes.
   const under = f => { const d = dirname(f); return out.some(x => x.done.length && (d === '.' || x.file.startsWith(d + '/'))); };
   return { read, files: out, pins: pins.filter(p => under(p.file)), others };
@@ -46,6 +47,8 @@ export async function change({ dir = '.', write, json, licensed, needs, fail, lo
   if (look.size) log('\nLook at these yourself');
   for (const [w, at] of [...look].sort((a, b) => b[1].length - a[1].length).slice(0, 12)) log(`  ${say(w)}\n      ${at.slice(0, 4).join(', ')}${at.length > 4 ? ` and ${at.length - 4} more` : ''}`);
   const left = r.files.flatMap(f => f.left.map(x => ({ ...x, at: place(f, x) }))), why = new Map(); for (const x of left) { if (!why.has(x.why)) why.set(x.why, []); why.get(x.why).push(x.at); }
+  const reads = show.filter(f => f.reads);
+  if (reads.length) log(`\nChange this by hand: the text of the answer\n  The code takes it from the first item. A model that reasons can put its reasoning there, and then the text is missing.\n      ${reads.slice(0, 6).map(f => `${f.file}:${f.reads[0]}`).join(', ')}${reads.length > 6 ? ` and ${n(reads.length - 6, 'more file')}` : ''}\n  The repair: just-api models, or ${FIRST_PAGE}`);
   if (left.length) log('\nLeft as it is');
   for (const [w, at] of [...why].sort((a, b) => b[1].length - a[1].length).slice(0, 12)) log(`  ${say(w)}\n      ${at.slice(0, 4).join(', ')}${at.length > 4 ? ` and ${at.length - 4} more` : ''}`);
   if (why.size > 12) log(`  and ${why.size - 12} more reasons. All of them: just-api models --fix --json`);

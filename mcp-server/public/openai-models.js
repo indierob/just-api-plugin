@@ -1,5 +1,6 @@
 // Which OpenAI models are switched off, when, and what a request to the next model needs. Runs in the browser and on a server.
 // All dates and replacements: https://developers.openai.com/api/docs/deprecations . Azure and gateways can have other dates.
+import { FIRST_PAGE, firstItem } from './first-item.js';
 import { behind, NAMES, nameTests } from './name-check.js';
 export { behind, NAMES };
 export const READ = '28 December 2026', SOURCE = 'https://developers.openai.com/api/docs/deprecations';
@@ -172,6 +173,7 @@ export function openaiCheck(text, now) {
   if (nodes?.length) { // From version 1.3 of n8n's OpenAI node on, the Responses API is on unless the node says otherwise.
     out.nodes = nodes.map(n => ({ name: n.name, model: openaiIn(JSON.stringify(n.parameters), now).filter(m => m.state !== 'on').map(m => m.id).join(', '), chat: /lmChatOpenAi$/.test(n.type) && (!(n.typeVersion >= 1.3) || n.parameters?.responsesApiEnabled === false) })); return out; }
   if (out.behind.length) out.look.push({ lines: out.behind.map(b => b.line), say: `This looks at the model’s name, and knows GPT-5 but not GPT-6. GPT-6 Luna then gets what an old model gets, such as \`max_tokens\`, and the API refuses it.${out.behind[0].fix ? ` With GPT-6: \`${out.behind[0].fix.slice(0, 200)}\`` : ''}${out.behind.some(b => b.minimal) ? ' Send the effort `none` in place of `minimal` there.' : ''}`, page: NAMES });
+  const first = firstItem(src); if (first.length) out.look.push({ lines: first.map(f => f.line), say: `This takes the text from the first item of the answer.${{ js: 1, py: 1, go: 1 }[first[0].lang] && first[0].by !== 'http' ? ' OpenAI’s library has the whole text in `' + (first[0].lang === 'go' ? 'resp.OutputText()' : 'response.output_text') + '`.' : ''} A model that reasons can put its reasoning first, and then the text is missing.`, page: FIRST_PAGE });
   if (!late.length && !out.unnamed.length) return out;
   const guards = guarded(src, late.flatMap(m => m.lines)); if (guards.length) out.look.push({ lines: guards.sort((a, b) => a - b), say: 'This model decides in a guardrail. When it is off, such a check can let every question through without an error.', page: GUARDS });
   const chat = /chat\.completions|chat\/completions/.test(src), lines = re => src.split('\n').flatMap((l, i) => (re.test(l) ? [i + 1] : [])).slice(0, 5);

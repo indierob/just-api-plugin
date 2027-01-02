@@ -1,8 +1,9 @@
 // Reads the code of a WordPress plugin (its .zip) and says which models of OpenAI, Claude and Gemini it names, where, and until when each one answers.
 // Used by /wordpress-gpt-4o-shutdown and by the count in tests/wordpress. It runs nothing and sends nothing.
+import { firstItem } from './first-item.js';
 import { openaiIn } from './openai-models.js';
 import { modelsIn } from './status.js';
-import { geminiIn } from './gemini-models.js';
+import { geminiIn, geminiStatus } from './gemini-models.js';
 
 const CODE = /\.(php|inc|js|mjs|jsx|ts|tsx|vue|json)$/i, SKIP = /(^|\/)(node_modules|tests?|languages|i18n|docs?|php-mcp-schema)\//i, REMARK = /^\s*(\/\/|\*|\/\*|#|<!--)/;
 // The code files of a .zip as [{ name, text }]
@@ -82,12 +83,14 @@ export function readOther(files, which, now = Date.now()) {
 }
 
 // limit: it sends max_tokens to Chat Completions and never max_completion_tokens. The newer models refuse that.
-// { direct, lists, typed, limit, models: [{ id, name, kind, state, date, use, places: [{ file, line, text, first }] }], newer: [name], verdict, claude, gemini }
+// part: the place where it takes the text from the first item of OpenAI's answer. With a model that reasons first the text is not there.
+// { direct, lists, typed, limit, part, models: [{ id, name, kind, state, date, use, places: [{ file, line, text, first }] }], newer: [name], verdict, claude, gemini }
 export function readPlugin(files, now = Date.now(), day = Date.parse('2027-01-14')) {
-  const by = new Map(), newer = new Set(); let direct = false, lists = false, typed = false, limit = false;
+  const by = new Map(), newer = new Set(); let direct = false, lists = false, typed = false, limit = false, part = null;
   for (const { name, text } of files) {
     if (text.includes('api.openai.com')) { direct = true; if (/openai\.com\/v1\/models|['"`/]models['"`]/.test(text)) lists = true; }
     if (text.includes('api.openai.com') && text.includes('chat/completions') && text.includes('max_tokens')) limit = true;
+    if (!part && /openai/i.test(text)) { const f = firstItem(text, name)[0]; if (f) part = { file: name.replace(/^[^/]*\//, ''), line: f.line, text: f.text }; }
     if (!typed && /model/i.test(text) && typedIn(text)) typed = true;
     if (!/gpt-|dall-e-|whisper-1|tts-1|davinci-002|babbage-002|['"`]o[134]\b/.test(text)) continue;
     const lines = text.split('\n'), file = name.replace(/^[^/]*\//, '');
@@ -104,7 +107,21 @@ export function readPlugin(files, now = Date.now(), day = Date.parse('2027-01-14
   const rank = { off: 0, soon: 1, on: 2 }, models = [...by.values()].sort((a, b) => rank[a.state] - rank[b.state]), text = models.filter(m => m.kind === 'text'), known = new Set(text.map(m => m.id)), more = [...newer].filter(x => !known.has(x) && kindOf(x) === 'text');
   const old = m => m.state === 'off' || (m.state === 'soon' && Date.parse(m.date) <= day);
   const verdict = !text.length ? (more.length ? 'fine' : 'none') : text.every(old) && !more.length ? (text.every(m => m.state === 'off') ? 'gone' : 'stops') : text.some(old) ? 'mixed' : 'fine';
-  return { direct, lists, typed, limit, models, newer: more, verdict, claude: readOther(files, 'claude', now), gemini: readOther(files, 'gemini', now) };
+  return { direct, lists, typed, limit, part, models, newer: more, verdict, claude: readOther(files, 'claude', now), gemini: readOther(files, 'gemini', now) };
+}
+
+// For the maker: [[old name, new name]] for the text models in the code that are off, that another model answers for, or that end within 45 days.
+// Every old OpenAI name becomes gpt-6-luna, so that one set of settings is right for all of them. Only makers that the plugin asks itself.
+export function newNames(r, now = Date.now()) {
+  const old = m => ['off', 'wrong', 'other'].includes(m.state) || (m.state === 'soon' && Date.parse(m.date) < now + 45 * 864e5);
+  const last = id => { for (let i = 0; i < 3; i++) { const s = geminiStatus(id, now); if (!s?.use || !s.date || s.state === 'on') break; id = s.use; } return id; };
+  const of = (o, use) => o.direct ? o.models.filter(old).map(m => [m.id, use(m)]).filter(([a, b]) => b && a !== b) : [];
+  return [...of({ direct: r.direct, models: r.models.filter(m => m.kind === 'text') }, () => 'gpt-6-luna'), ...of(r.claude, m => m.use), ...of(r.gemini, m => m.use && last(m.use))];
+}
+// The same as a PHP function. name: the plugin's short name or its title
+export function namesPhp(pairs, name, read) {
+  const f = (String(name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'my_plugin').replace(/^(?=\d)/, 'p_'), w = Math.max(...pairs.map(([a]) => a.length));
+  return `// Old name => new name. Read on ${read}: https://just-api.ai/wordpress-gpt-4o-shutdown\nfunction ${f}_current_model( $model ) {\n\t$new = array(\n${pairs.map(([a, b]) => `\t\t'${a}'${' '.repeat(w - a.length)} => '${b}',`).join('\n')}\n\t);\n\treturn $new[ $model ] ?? $model;\n}`;
 }
 
 // What somebody types: the address of the plugin's page, its short name or its name. Returns { slug } or { search }.

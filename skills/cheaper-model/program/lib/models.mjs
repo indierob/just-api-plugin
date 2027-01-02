@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { filesOf, readable, SKIP } from './migrate.mjs';
 import { modelsIn, READ, statusOf } from './status.js';
+import { FIRST_PAGE, firstItem, TEXT_FIX, TEXT_LIB } from './first-item.js';
 import { behind, day, GUARDS, guarded, NAMES, openaiIn, openaiStatus, unnamed } from './openai-models.js';
 import { VERSION_PAGE, CLOUDPAGE, geminiCheck, geminiStatus, PAGE as GEMINI, READ as GREAD } from './gemini-models.js';
 import { LIST, ONE, routerCheck } from './openrouter.js';
@@ -21,7 +22,7 @@ export function asked(id, live, now = Date.now()) {
   return ours.date ? { ...ours, say: `${ours.say} OpenAI's list for your key still has it, without a date.` } : { ...ours, state: 'on', say: 'Served, with no end date yet.' };
 }
 export function modelsOf(dir, { docs = false, live } = {}) { // [{ id, state, â€¦, places: [{ file, line }] }]
-  const by = new Map(), quiet = new Map(), old = [], settings = [], unsigned = [], cloud = new Set(); let files = 0, chosen = false;
+  const by = new Map(), quiet = new Map(), old = [], first = [], settings = [], unsigned = [], cloud = new Set(); let files = 0, chosen = false;
   // Models with an end date that are no GPT, such as text-embedding-3-small: openaiIn does not look for them.
   const others = [...(live ?? [])].filter(([id, date]) => date && /^[\w.-]+$/.test(id) && !/^(gpt-|chatgpt-|o\d|dall-e-|whisper-1$|tts-1|babbage-002$|davinci-002$|computer-use-)/.test(id)).map(([id]) => [id, new RegExp(`(?<![\\w.-])${id.replace(/\./g, '\\.')}(?![\\w-]|\\.\\d)`)]);
   for (const file of filesOf(dir)) {
@@ -32,6 +33,7 @@ export function modelsOf(dir, { docs = false, live } = {}) { // [{ id, state, â€
     if (/\bSettings\.llm\s*=/.test(text)) chosen = true; // LlamaIndex: one line in one file sets the model for all
     for (const u of unnamed(text)) for (const line of u.lines) if (!/just-api: ok/.test(rows[line - 1])) { const k = u.by + u.call; if (!quiet.has(k)) quiet.set(k, { by: u.by, call: u.call, model: u.model, state: u.state, date: u.date, ...(u.newer ? { newer: u.newer } : {}), ...(u.page ? { page: u.page } : {}), ...(u.maybe ? { maybe: true } : {}), places: [] }); quiet.get(k).places.push({ file, line }); }
     for (const b of behind(text)) if (!/just-api: ok/.test(rows[b.line - 1])) old.push({ file, ...b });
+    for (const f of firstItem(text, file)) if (!/just-api: ok/.test(rows[f.line - 1])) first.push({ file, ...f });
     const add = (id, line, more) => { if (/just-api: ok/.test(rows[line - 1])) return; if (!by.has(id)) by.set(id, []); by.get(id).push({ file, line, ...more }); };
     if (GEM.test(text) && !TESTS.test(file)) for (const l of lost(text)) if (!/just-api: ok/.test(rows[l.line - 1])) unsigned.push({ file, ...l });
     if (/gemini-|text-embedding-004|genai/.test(text)) {
@@ -45,7 +47,7 @@ export function modelsOf(dir, { docs = false, live } = {}) { // [{ id, state, â€
   const unsaid = [...quiet.values()].filter(u => !u.maybe || !chosen);
   for (const u of unsaid) { const date = live?.get(u.model); if (date) Object.assign(u, { date, state: Date.parse(date) <= Date.now() ? 'off' : 'soon' }); }
   const rank = { off: 0, wrong: 1, unlisted: 1, other: 2, soon: 3, unknown: 4, on: 5 }, test = p => TESTS.test(p.file);
-  return { files, models: [...by].map(([id, places]) => ({ ...(/claude/.test(id) ? statusOf(id) : /^gemini-|^text-embedding-004$/.test(id) ? { ...geminiStatus(id, undefined, cloud.has(id)), ...(cloud.has(id) && { place: 'Google Cloud' }) } : live ? asked(id, live) : openaiStatus(id)), places: places.sort((a, b) => test(a) - test(b)) })).sort((a, b) => rank[a.state] - rank[b.state] || b.places.length - a.places.length), ...(unsaid.length ? { unnamed: unsaid } : {}), ...(old.length ? { behind: old.sort((a, b) => test(a) - test(b)) } : {}), ...(settings.length ? { settings: settings.sort((a, b) => test(a) - test(b)) } : {}), ...(unsigned.length ? { unsigned } : {}) };
+  return { files, models: [...by].map(([id, places]) => ({ ...(/claude/.test(id) ? statusOf(id) : /^gemini-|^text-embedding-004$/.test(id) ? { ...geminiStatus(id, undefined, cloud.has(id)), ...(cloud.has(id) && { place: 'Google Cloud' }) } : live ? asked(id, live) : openaiStatus(id)), places: places.sort((a, b) => test(a) - test(b)) })).sort((a, b) => rank[a.state] - rank[b.state] || b.places.length - a.places.length), ...(unsaid.length ? { unnamed: unsaid } : {}), ...(old.length ? { behind: old.sort((a, b) => test(a) - test(b)) } : {}), ...(first.length ? { first: first.sort((a, b) => test(a) - test(b)) } : {}), ...(settings.length ? { settings: settings.sort((a, b) => test(a) - test(b)) } : {}), ...(unsigned.length ? { unsigned } : {}) };
 }
 // `just-api models --openrouter`: the names of a project against OpenRouter's public list. The list is loaded; of your files only names that are not on it are asked for.
 async function get(url) {
@@ -104,8 +106,8 @@ export async function models({ dir = '.', days, json, docs, openai, fail, log = 
   const quiet = r.unnamed ?? [], due = quiet.filter(u => !u.maybe && (u.state === 'off' || (n !== null && Date.parse(u.date) - Date.now() <= n * 864e5)));
   if (n !== null && (late.length || due.length)) process.exitCode = 1;
   if (json) return log(JSON.stringify(r, null, 2));
-  const old = r.behind ?? [];
-  if (!r.models.length && !quiet.length && !old.length && !r.unsigned) return log(`Read ${r.files} files in ${root}. None of them names a Claude, OpenAI or Gemini model.`);
+  const old = r.behind ?? [], reads = r.first ?? [];
+  if (!r.models.length && !quiet.length && !old.length && !reads.length && !r.unsigned) return log(`Read ${r.files} files in ${root}. None of them names a Claude, OpenAI or Gemini model.`);
   if (quiet.length) log('\nNo model named, so the library picks one');
   for (const u of quiet) log(`  ${u.by}, ${u.call}\n      ${u.maybe ? 'If no model is set elsewhere, it' : 'It'} asks for ${u.model}, ${u.state === 'off' ? 'off since' : 'which stops on'} ${day(u.date)}. ${u.newer ? `${u.newer} ` : ''}${u.page ? `A new name alone is refused: ${u.page}` : 'Name a model there, for example gpt-6-luna.'}\n      ${u.places.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', ')}${u.places.length > 3 ? ` and ${u.places.length - 3} more` : ''}`);
   let was; for (const m of r.models) {
@@ -127,6 +129,10 @@ export async function models({ dir = '.', days, json, docs, openai, fail, log = 
   if (old.length) log(`\nLooks at the model's name, and knows GPT-5 but not GPT-6\n  With gpt-6-luna such a place sends what an old model takes, for example max_tokens, and the API refuses it.\n  Tools need one more step: ${NAMES}`);
   for (const b of old.slice(0, 12)) log(`\n  ${b.file}:${b.line}\n      ${b.code.slice(0, 200)}${b.fix ? `\n   -> ${b.fix.slice(0, 220)}` : ''}${b.minimal ? '\n      GPT-5.1 and everything after it refuses the effort minimal. Send none there.' : ''}`);
   if (old.length > 12) log(`\n  and ${old.length - 12} more. All of them: just-api models --json`);
+  if (reads.length) log(`\nTakes the text from the first item of OpenAI's answer\n  A model that reasons can put its reasoning there. Then the text is empty, or the code stops: ${FIRST_PAGE}`);
+  for (const f of reads.slice(0, 12)) log(`\n  ${f.file}:${f.line}\n      ${f.text}`);
+  if (reads.length > 12) log(`\n  and ${reads.length - 12} more. All of them: just-api models --json`);
+  for (const k of new Set(reads.map(f => `${f.by === 'library' && TEXT_LIB[f.lang] ? 'lib' : 'http'} ${f.lang}`))) { const [by, lang] = k.split(' '), fix = by === 'lib' ? TEXT_LIB[lang] : TEXT_FIX[lang]; if (fix) log(`\n  ${by === 'lib' ? "With OpenAI's library" : 'Over HTTP'}, in ${{ js: 'JavaScript', py: 'Python', php: 'PHP', go: 'Go' }[lang]}:\n${fix.split('\n').map(l => '      ' + l.replace(/\t/g, '  ')).join('\n')}`); }
   log(`\nRead ${r.files} files. ${live ? `OpenAI's dates come from its own list of ${live.size} models, read now with your key. The others are from ${READ}` : `Dates from ${READ}`}, for Gemini from ${GREAD}. For Claude on each platform: https://just-api.ai/claude-model-not-found
 For OpenAI, where Azure and gateways can have other dates: https://just-api.ai/gpt-4o-gpt-4-1-shutdown
 For Gemini, and for Gemini on Google Cloud: ${GEMINI}
