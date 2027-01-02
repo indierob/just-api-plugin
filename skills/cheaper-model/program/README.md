@@ -277,7 +277,7 @@ Looking is free. Without a license it writes five files per run. The new model g
 just-api clients clients/ --from "Your agency"
 ```
 
-`clients/` holds one folder for every client, with what you run for them: code, n8n workflows, blueprints from Make, exported Zaps, Flowise flows, Dify apps (`.yml` or `.ifpkg`) and WordPress plugins (`.zip`). A file that lies beside the folders counts as a client of its own. The command prints one line for each client and writes three things into `client-reports`: `index.html` with all clients, one report for each client that you can pass on, and `places.csv` with every place.
+`clients/` holds one folder for every client, with what you run for them: code, n8n workflows, blueprints from Make, exported Zaps, Flowise flows, Dify apps (`.yml` or `.ifpkg`) and WordPress plugins (`.zip`). A file that lies beside the folders counts as a client of its own. The command prints one line for each client and writes into `client-reports`: `index.html` with all clients, one report for each client that you can pass on, `places.csv` with every place, and `days.ics` for your calendar, with the day on which something of a client stops.
 
 It names the models of OpenAI, Anthropic and Google that are off or have an end date, with the step or the line where they stand and what to do. Names in tests, examples and remarks are left out. Of a WordPress plugin it says that it stops only where every model that it names ends. With `--days 60` it ends with exit code 1 if something is off or stops within 60 days. `--json` prints the result as data, `--out` chooses another folder. It calls no model and sends nothing.
 

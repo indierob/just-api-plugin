@@ -42,6 +42,8 @@ const T = `2027-01-06 gpt-realtime-2.1-mini tts-1 tts-1-hd gpt-4o-mini-tts
 2025-06-06 gpt-4o gpt-4-32k
 2024-12-06 gpt-4o gpt-4-vision-preview`.split('\n').map(l => l.split(' '));
 const END = new Map(T.flatMap(([date, use, ...names]) => names.map(n => [n, { date, use }])));
+/** Every line of the list: [{ date, use, names }], for the calendar. */
+export const ENDING = T.map(([date, use, ...names]) => ({ date, use, names }));
 const after = use => (use === '-' ? null : END.has(use) ? after(END.get(use).use) : use);
 const SERVED = new Set('gpt-6.3-astra gpt-6.2-astra gpt-6-astra gpt-6.2-sol gpt-6.1-sol gpt-6-sol gpt-6.1-terra gpt-6-luna gpt-5.6-sol gpt-5.6-terra gpt-5.6-luna gpt-5.5 gpt-5.4 gpt-5.4-mini gpt-5.2'.split(' '));
 

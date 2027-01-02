@@ -1,0 +1,730 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Just API//AI models that end//EN
+CALSCALE:GREGORIAN
+X-WR-CALNAME:AI models that end
+X-WR-CALDESC:When OpenAI\, Claude and Gemini models end\, and when agent pl
+ atforms change them. Read on 28 December 2026\, 1 January 2027 and 2 Janua
+ ry 2027. https://just-api.ai/ai-model-shutdown-calendar
+REFRESH-INTERVAL;VALUE=DURATION:P1D
+X-PUBLISHED-TTL:P1D
+BEGIN:VEVENT
+UID:2027-01-06-openai-tts-1@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270106
+DTEND;VALUE=DATE:20270107
+SUMMARY:OpenAI: tts-1\, tts-1-hd and gpt-4o-mini-tts end
+DESCRIPTION:New model: gpt-realtime-2.1-mini.\nWhat to change: https://just
+ -api.ai/openai-tts-shutdown\nSource: https://developers.openai.com/api/doc
+ s/deprecations
+URL:https://just-api.ai/openai-tts-shutdown
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:OpenAI: tts-1\, tts-1-hd and gpt-4o-mini-tts end
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-08-amazon-bedrock-claude-opus-4-1-20250805@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270108
+DTEND;VALUE=DATE:20270109
+SUMMARY:Amazon Bedrock: claude-opus-4-1-20250805 ends
+DESCRIPTION:What to change: https://just-api.ai/claude-model-not-found\nSou
+ rce: https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-
+ legacy.html
+URL:https://just-api.ai/claude-model-not-found
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Amazon Bedrock: claude-opus-4-1-20250805 ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-09-elevenlabs-all-agents-that-still-name-gpt-4o-gpt-4@just-api.
+ ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270109
+DTEND;VALUE=DATE:20270110
+SUMMARY:ElevenLabs: all agents that still name GPT-4o\, GPT-4.1 or their mi
+ nis answer with another model
+DESCRIPTION:New model: GPT-6 Luna.\nWhat to change: https://just-api.ai/gpt
+ -4o-gpt-4-1-agent-platforms\nSource: https://elevenlabs.io/docs/changelog/
+ 2026/11/17
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:ElevenLabs: all agents that still name GPT-4o\, GPT-4.1 or thei
+ r minis answer with another model
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-11-customgpt-ai-agents-on-gpt-4o-gpt-4-1-and-their-mini@just-ap
+ i.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270111
+DTEND;VALUE=DATE:20270112
+SUMMARY:CustomGPT.ai: agents on GPT-4o\, GPT-4.1 and their minis get anothe
+ r model
+DESCRIPTION:New model: GPT-6 Sol\, for the minis GPT-6 Luna.\nWhat to chang
+ e: https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms\nSource: https://cus
+ tomgpt.ai/openai-models-retiring-january-11/
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:CustomGPT.ai: agents on GPT-4o\, GPT-4.1 and their minis get an
+ other model
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-12-glean-agents-on-gpt-4-1-and-gpt-4-1-mini-get-a@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270112
+DTEND;VALUE=DATE:20270113
+SUMMARY:Glean: agents on GPT-4.1 and GPT-4.1 mini get another model
+DESCRIPTION:New model: GPT-6 Luna.\nWhat to change: https://just-api.ai/gpt
+ -4o-gpt-4-1-agent-platforms\nSource: https://docs.glean.com/administration
+ /model-deprecation
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Glean: agents on GPT-4.1 and GPT-4.1 mini get another model
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-14-openai-gpt-4o@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270114
+DTEND;VALUE=DATE:20270115
+SUMMARY:OpenAI: gpt-4o\, gpt-4o-mini\, gpt-4.1 and gpt-4.1-mini end
+DESCRIPTION:New model: gpt-6-luna.\nWhat to change: https://just-api.ai/gpt
+ -4o-gpt-4-1-shutdown\nSource: https://developers.openai.com/api/docs/depre
+ cations
+URL:https://just-api.ai/gpt-4o-gpt-4-1-shutdown
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:OpenAI: gpt-4o\, gpt-4o-mini\, gpt-4.1 and gpt-4.1-mini end
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-14-azure-openai-gpt-4o-version-2024-05-13-ends@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270114
+DTEND;VALUE=DATE:20270115
+SUMMARY:Azure OpenAI: GPT-4o\, version 2024-05-13\, ends
+DESCRIPTION:New model: GPT-5.1.\nWhat to change: https://just-api.ai/azure-
+ gpt-4o-retirement\nSource: https://learn.microsoft.com/en-us/azure/foundry
+ /openai/concepts/model-retirement-schedule
+URL:https://just-api.ai/azure-gpt-4o-retirement
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Azure OpenAI: GPT-4o\, version 2024-05-13\, ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-14-cognigy-with-openai-gpt-4o-gpt-4-1-and-their-minis-are-remo@
+ just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270114
+DTEND;VALUE=DATE:20270115
+SUMMARY:Cognigy\, with OpenAI: GPT-4o\, GPT-4.1 and their minis are removed
+ . You have to change the agents yourself
+DESCRIPTION:New model: GPT-6 Luna\, for GPT-4o also GPT-6 Sol.\nWhat to cha
+ nge: https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms\nSource: https://d
+ ocs.cognigy.com/release-notes/2026.23
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Cognigy\, with OpenAI: GPT-4o\, GPT-4.1 and their minis are rem
+ oved. You have to change the agents yourself
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-14-vapi-gpt-4o-gpt-4-1-and-their-minis-end-you@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270114
+DTEND;VALUE=DATE:20270115
+SUMMARY:Vapi: GPT-4o\, GPT-4.1 and their minis end. You have to change the 
+ assistants yourself
+DESCRIPTION:New model: Vapi names Sapien\, its own model\, first.\nWhat to 
+ change: https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms\nSource: https:
+ //docs.vapi.ai/migrating-from-gpt-4-1
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Vapi: GPT-4o\, GPT-4.1 and their minis end. You have to change 
+ the assistants yourself
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-19-retell-agents-on-gpt-realtime-and-its-mini-get@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270119
+DTEND;VALUE=DATE:20270120
+SUMMARY:Retell: agents on GPT Realtime and its mini get another model
+DESCRIPTION:New model: GPT Realtime 2.1\, and its mini.\nWhat to change: ht
+ tps://just-api.ai/gpt-4o-gpt-4-1-agent-platforms\nSource: https://docs.ret
+ ellai.com/deprecation-notice/2027/01-19_model_replacements
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Retell: agents on GPT Realtime and its mini get another model
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-20-openai-gpt-realtime@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270120
+DTEND;VALUE=DATE:20270121
+SUMMARY:OpenAI: gpt-realtime\, gpt-4o-realtime\, gpt-realtime-mini\, gpt-4o
+ -mini-realtime\, gpt-audio\, gpt-4o-audio\, gpt-audio-mini and gpt-4o-mini
+ -audio end
+DESCRIPTION:New model: gpt-realtime-2.1 for gpt-realtime and gpt-4o-realtim
+ e\; gpt-realtime-2.1-mini for gpt-realtime-mini and gpt-4o-mini-realtime\;
+  gpt-audio-1.5 for gpt-audio\, gpt-4o-audio\, gpt-audio-mini and gpt-4o-mi
+ ni-audio.\nWhat to change: https://just-api.ai/openai-model-has-been-depre
+ cated\nSource: https://developers.openai.com/api/docs/deprecations
+URL:https://just-api.ai/openai-model-has-been-deprecated
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:OpenAI: gpt-realtime\, gpt-4o-realtime\, gpt-realtime-mini\, gp
+ t-4o-mini-realtime\, gpt-audio\, gpt-4o-audio\, gpt-audio-mini and gpt-4o-
+ mini-audio end
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-20-azure-openai-the-voices-tts-tts-hd-and-gpt-4o-mini-t@just-ap
+ i.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270120
+DTEND;VALUE=DATE:20270121
+SUMMARY:Azure OpenAI: the voices tts\, tts-hd and gpt-4o-mini-tts\, version
+  2025-03-20\, end
+DESCRIPTION:What to change: https://just-api.ai/openai-tts-shutdown\nSource
+ : https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-re
+ tirement-schedule
+URL:https://just-api.ai/openai-tts-shutdown
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Azure OpenAI: the voices tts\, tts-hd and gpt-4o-mini-tts\, ver
+ sion 2025-03-20\, end
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-22-claude-api-claude-opus-4-5-20251101@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270122
+DTEND;VALUE=DATE:20270123
+SUMMARY:Claude API: claude-opus-4-5-20251101 ends
+DESCRIPTION:What to change: https://just-api.ai/claude-model-not-found\nSou
+ rce: https://platform.claude.com/docs/en/about-claude/model-deprecations
+URL:https://just-api.ai/claude-model-not-found
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Claude API: claude-opus-4-5-20251101 ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-22-google-cloud-claude-opus-4-5-20251101@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270122
+DTEND;VALUE=DATE:20270123
+SUMMARY:Google Cloud: claude-opus-4-5-20251101 ends
+DESCRIPTION:What to change: https://just-api.ai/claude-model-not-found\nSou
+ rce: https://docs.cloud.google.com/gemini/platform/models/deprecations/par
+ tner-models
+URL:https://just-api.ai/claude-model-not-found
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Google Cloud: claude-opus-4-5-20251101 ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-25-retell-agents-with-a-voice-of-openai-get-anothe@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270125
+DTEND;VALUE=DATE:20270126
+SUMMARY:Retell: agents with a voice of OpenAI get another voice
+DESCRIPTION:New model: a similar voice of the platform.\nWhat to change: ht
+ tps://just-api.ai/openai-tts-shutdown\nSource: https://docs.retellai.com/d
+ eprecation-notice/2027/01-25_openai_tts_voices
+URL:https://just-api.ai/openai-tts-shutdown
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Retell: agents with a voice of OpenAI get another voice
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-28-google-cloud-gemini-2-5-flash-lite@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270128
+DTEND;VALUE=DATE:20270129
+SUMMARY:Google Cloud: gemini-2.5-flash-lite\, gemini-3.6-flash and gemini-3
+ .7-flash end
+DESCRIPTION:New model: gemini-3.5-flash-lite for gemini-2.5-flash-lite\; ge
+ mini-4-hydrogen for gemini-3.6-flash and gemini-3.7-flash.\nWhat to change
+ : https://just-api.ai/gemini-2-5-flash-no-longer-available#cloud\nSource: 
+ https://docs.cloud.google.com/gemini/platform/models/model-versions
+URL:https://just-api.ai/gemini-2-5-flash-no-longer-available#cloud
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Google Cloud: gemini-2.5-flash-lite\, gemini-3.6-flash and gemi
+ ni-3.7-flash end
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-01-30-gemini-api-gemini-2-5-flash-preview-tts@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270130
+DTEND;VALUE=DATE:20270131
+SUMMARY:Gemini API: gemini-2.5-flash-preview-tts\, gemini-2.5-pro-preview-t
+ ts and gemini-3.1-flash-tts-preview end
+DESCRIPTION:New model: gemini-3.8-flash-tts.\nWhat to change: https://just-
+ api.ai/gemini-2-5-flash-no-longer-available\nSource: https://aistudio.goog
+ le.com/docs/deprecations
+URL:https://just-api.ai/gemini-2-5-flash-no-longer-available
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Gemini API: gemini-2.5-flash-preview-tts\, gemini-2.5-pro-previ
+ ew-tts and gemini-3.1-flash-tts-preview end
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-02-08-retell-agents-on-gpt-5-and-gpt-5-nano-get-anoth@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270208
+DTEND;VALUE=DATE:20270209
+SUMMARY:Retell: agents on GPT-5 and GPT-5 nano get another model
+DESCRIPTION:New model: Tell 1\, for the nano GPT-6 Luna.\nWhat to change: h
+ ttps://just-api.ai/gpt-4o-gpt-4-1-agent-platforms\nSource: https://docs.re
+ tellai.com/deprecation-notice/2027/02-08_model_replacements
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Retell: agents on GPT-5 and GPT-5 nano get another model
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-02-10-openai-gpt-image-2@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270210
+DTEND;VALUE=DATE:20270211
+SUMMARY:OpenAI: gpt-image-2 ends
+DESCRIPTION:New model: gpt-image-2.6-sunburst.\nWhat to change: https://jus
+ t-api.ai/openai-model-has-been-deprecated\nSource: https://developers.open
+ ai.com/api/docs/deprecations
+URL:https://just-api.ai/openai-model-has-been-deprecated
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:OpenAI: gpt-image-2 ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-02-22-microsoft-foundry-claude-opus-4-5-20251101@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270222
+DTEND;VALUE=DATE:20270223
+SUMMARY:Microsoft Foundry: claude-opus-4-5-20251101 ends
+DESCRIPTION:By Anthropic’s page its own day counts here too: 22 January. 
+ Plan for that one.\nWhat to change: https://just-api.ai/claude-model-not-f
+ ound\nSource: https://learn.microsoft.com/en-us/azure/foundry/openai/conce
+ pts/model-retirement-schedule
+URL:https://just-api.ai/claude-model-not-found
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Microsoft Foundry: claude-opus-4-5-20251101 ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-02-26-openai-whisper-1@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270226
+DTEND;VALUE=DATE:20270227
+SUMMARY:OpenAI: whisper-1\, gpt-4o-transcribe\, gpt-4o-mini-transcribe and 
+ gpt-4o-transcribe-diarize end
+DESCRIPTION:New model: gpt-transcribe.\nWhat to change: https://just-api.ai
+ /openai-model-has-been-deprecated\nSource: https://developers.openai.com/a
+ pi/docs/deprecations
+URL:https://just-api.ai/openai-model-has-been-deprecated
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:OpenAI: whisper-1\, gpt-4o-transcribe\, gpt-4o-mini-transcribe 
+ and gpt-4o-transcribe-diarize end
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-03-01-infobip-gpt-4-1-its-mini-and-its-nano-get-anoth@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270301
+DTEND;VALUE=DATE:20270302
+SUMMARY:Infobip: GPT-4.1\, its mini and its nano get another model
+DESCRIPTION:New model: GPT-6.1 Terra for GPT-4.1\, GPT-6 Luna for the other
+ s.\nWhat to change: https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms\nSo
+ urce: https://www.infobip.com/blog/model-deprecation
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Infobip: GPT-4.1\, its mini and its nano get another model
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-03-01-retell-agents-on-gpt-audio-get-another-model@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270301
+DTEND;VALUE=DATE:20270302
+SUMMARY:Retell: agents on GPT Audio get another model
+DESCRIPTION:New model: GPT Audio 1.5.\nWhat to change: https://just-api.ai/
+ gpt-4o-gpt-4-1-agent-platforms\nSource: https://docs.retellai.com/deprecat
+ ion-notice/2027/03-01_model_replacements
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Retell: agents on GPT Audio get another model
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-03-15-gemini-api-gemini-2-5-flash-image@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270315
+DTEND;VALUE=DATE:20270316
+SUMMARY:Gemini API: gemini-2.5-flash-image ends
+DESCRIPTION:New model: gemini-3.1-flash-lite-image.\nWhat to change: https:
+ //just-api.ai/gemini-2-5-flash-no-longer-available\nSource: https://aistud
+ io.google.com/docs/deprecations
+URL:https://just-api.ai/gemini-2-5-flash-no-longer-available
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Gemini API: gemini-2.5-flash-image ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-03-15-google-cloud-gemini-2-5-flash-image@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270315
+DTEND;VALUE=DATE:20270316
+SUMMARY:Google Cloud: gemini-2.5-flash-image ends
+DESCRIPTION:New model: gemini-3.1-flash-lite-image.\nWhat to change: https:
+ //just-api.ai/gemini-2-5-flash-no-longer-available#cloud\nSource: https://
+ docs.cloud.google.com/gemini/platform/models/model-versions
+URL:https://just-api.ai/gemini-2-5-flash-no-longer-available#cloud
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Google Cloud: gemini-2.5-flash-image ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-03-31-gemini-api-gemini-2-5-flash-native-audio-preview-12@just-api
+ .ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270331
+DTEND;VALUE=DATE:20270401
+SUMMARY:Gemini API: gemini-2.5-flash-native-audio-preview-12-2025 ends
+DESCRIPTION:New model: gemini-live-1.\nWhat to change: https://just-api.ai/
+ gemini-2-5-flash-no-longer-available\nSource: https://aistudio.google.com/
+ docs/deprecations
+URL:https://just-api.ai/gemini-2-5-flash-no-longer-available
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Gemini API: gemini-2.5-flash-native-audio-preview-12-2025 ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-03-31-google-cloud-gemini-2-5-pro@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270331
+DTEND;VALUE=DATE:20270401
+SUMMARY:Google Cloud: gemini-2.5-pro and gemini-2.5-flash end
+DESCRIPTION:New model: gemini-3.8-flash for gemini-2.5-pro\; gemini-3.5-fla
+ sh-lite for gemini-2.5-flash.\nWhat to change: https://just-api.ai/gemini-
+ 2-5-flash-no-longer-available#cloud\nSource: https://docs.cloud.google.com
+ /gemini/platform/models/model-versions
+URL:https://just-api.ai/gemini-2-5-flash-no-longer-available#cloud
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Google Cloud: gemini-2.5-pro and gemini-2.5-flash end
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-03-31-retell-agents-on-gpt-5-mini-gpt-5-1-and-gpt-5@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270331
+DTEND;VALUE=DATE:20270401
+SUMMARY:Retell: agents on GPT-5 mini\, GPT-5.1 and GPT-5.4 nano get another
+  model
+DESCRIPTION:New model: GPT-6.1 Terra for GPT-5 mini\, Tell 1 for GPT-5.1\, 
+ GPT-6 Luna for GPT-5.4 nano.\nWhat to change: https://just-api.ai/gpt-4o-g
+ pt-4-1-agent-platforms\nSource: https://docs.retellai.com/deprecation-noti
+ ce/2027/03-31_model_replacements
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Retell: agents on GPT-5 mini\, GPT-5.1 and GPT-5.4 nano get ano
+ ther model
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-04-01-openai-gpt-5-1@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270401
+DTEND;VALUE=DATE:20270402
+SUMMARY:OpenAI: gpt-5.1\, gpt-5.3-codex and gpt-5.4-nano end
+DESCRIPTION:New model: gpt-6.2-sol for gpt-5.1 and gpt-5.3-codex\; gpt-6-lu
+ na for gpt-5.4-nano.\nWhat to change: https://just-api.ai/openai-model-has
+ -been-deprecated\nSource: https://developers.openai.com/api/docs/deprecati
+ ons
+URL:https://just-api.ai/openai-model-has-been-deprecated
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:OpenAI: gpt-5.1\, gpt-5.3-codex and gpt-5.4-nano end
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-04-01-google-cloud-text-embedding-004@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270401
+DTEND;VALUE=DATE:20270402
+SUMMARY:Google Cloud: text-embedding-004 ends
+DESCRIPTION:What to change: https://just-api.ai/gemini-2-5-flash-no-longer-
+ available#cloud\nSource: https://docs.cloud.google.com/gemini/platform/mod
+ els/model-versions
+URL:https://just-api.ai/gemini-2-5-flash-no-longer-available#cloud
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Google Cloud: text-embedding-004 ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-04-08-amazon-bedrock-claude-sonnet-4-5-20250929@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270408
+DTEND;VALUE=DATE:20270409
+SUMMARY:Amazon Bedrock: claude-sonnet-4-5-20250929 ends
+DESCRIPTION:What to change: https://just-api.ai/claude-model-not-found\nSou
+ rce: https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-
+ legacy.html
+URL:https://just-api.ai/claude-model-not-found
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Amazon Bedrock: claude-sonnet-4-5-20250929 ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-04-10-retell-agents-on-gpt-4-1-and-gpt-4-1-mini-get-a@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270410
+DTEND;VALUE=DATE:20270411
+SUMMARY:Retell: agents on GPT-4.1 and GPT-4.1 mini get another model
+DESCRIPTION:New model: Tell 1\, for the mini GPT-5.6 Luna.\nWhat to change:
+  https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms\nSource: https://docs.
+ retellai.com/deprecation-notice/2027/01-13_model_replacements
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Retell: agents on GPT-4.1 and GPT-4.1 mini get another model
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-04-13-retell-agents-on-gpt-4o-mini-get-another-model@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270413
+DTEND;VALUE=DATE:20270414
+SUMMARY:Retell: agents on GPT-4o mini get another model
+DESCRIPTION:New model: GPT-5.6 Luna.\nWhat to change: https://just-api.ai/g
+ pt-4o-gpt-4-1-agent-platforms\nSource: https://docs.retellai.com/deprecati
+ on-notice/2027/04-13_model_replacements
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Retell: agents on GPT-4o mini get another model
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-04-14-azure-openai-most-versions-of-gpt-4o-gpt-4-1-and-the@just-ap
+ i.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270414
+DTEND;VALUE=DATE:20270415
+SUMMARY:Azure OpenAI: most versions of GPT-4o\, GPT-4.1 and their minis end
+DESCRIPTION:New model: GPT-6 Luna. For GPT-4.1 none is named.\nWhat to chan
+ ge: https://just-api.ai/azure-gpt-4o-retirement\nSource: https://learn.mic
+ rosoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule
+URL:https://just-api.ai/azure-gpt-4o-retirement
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Azure OpenAI: most versions of GPT-4o\, GPT-4.1 and their minis
+  end
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-04-14-synthflow-gpt-4-1-its-mini-and-its-nano-end-the@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270414
+DTEND;VALUE=DATE:20270415
+SUMMARY:Synthflow: GPT-4.1\, its mini and its nano end. The page does not s
+ ay what happens to an agent then
+DESCRIPTION:What to change: https://just-api.ai/gpt-4o-gpt-4-1-agent-platfo
+ rms\nSource: https://docs.synthflow.ai/model-deprecation-dates
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Synthflow: GPT-4.1\, its mini and its nano end. The page does n
+ ot say what happens to an agent then
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-05-07-gemini-api-gemini-3-1-flash-lite@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270507
+DTEND;VALUE=DATE:20270508
+SUMMARY:Gemini API: gemini-3.1-flash-lite ends
+DESCRIPTION:New model: gemini-3.5-flash-lite.\nWhat to change: https://just
+ -api.ai/gemini-2-5-flash-no-longer-available\nSource: https://aistudio.goo
+ gle.com/docs/deprecations
+URL:https://just-api.ai/gemini-2-5-flash-no-longer-available
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Gemini API: gemini-3.1-flash-lite ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-05-23-amazon-bedrock-claude-opus-4-5-20251101@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270523
+DTEND;VALUE=DATE:20270524
+SUMMARY:Amazon Bedrock: claude-opus-4-5-20251101 ends
+DESCRIPTION:What to change: https://just-api.ai/claude-model-not-found\nSou
+ rce: https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-
+ legacy.html
+URL:https://just-api.ai/claude-model-not-found
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Amazon Bedrock: claude-opus-4-5-20251101 ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-05-31-retell-agents-on-gpt-realtime-2-and-gpt-live-1@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270531
+DTEND;VALUE=DATE:20270601
+SUMMARY:Retell: agents on GPT Realtime 2 and GPT Live 1 get another model
+DESCRIPTION:New model: GPT Realtime 2.1 and GPT Live 1.1.\nWhat to change: 
+ https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms\nSource: https://docs.r
+ etellai.com/deprecation-notice/2027/05-31_model_replacements
+URL:https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Retell: agents on GPT Realtime 2 and GPT Live 1 get another mod
+ el
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-06-01-openai-gpt-realtime-2@just-api.ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270601
+DTEND;VALUE=DATE:20270602
+SUMMARY:OpenAI: gpt-realtime-2 and gpt-live-1 end
+DESCRIPTION:New model: gpt-realtime-2.1 for gpt-realtime-2\; gpt-live-1.1 f
+ or gpt-live-1.\nWhat to change: https://just-api.ai/openai-model-has-been-
+ deprecated\nSource: https://developers.openai.com/api/docs/deprecations
+URL:https://just-api.ai/openai-model-has-been-deprecated
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:OpenAI: gpt-realtime-2 and gpt-live-1 end
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2027-06-15-azure-openai-the-voice-gpt-4o-mini-tts-version-2025@just-api
+ .ai
+DTSTAMP:20270102T000000Z
+DTSTART;VALUE=DATE:20270615
+DTEND;VALUE=DATE:20270616
+SUMMARY:Azure OpenAI: the voice gpt-4o-mini-tts\, version 2025-12-15\, ends
+DESCRIPTION:What to change: https://just-api.ai/openai-tts-shutdown\nSource
+ : https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-re
+ tirement-schedule
+URL:https://just-api.ai/openai-tts-shutdown
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Azure OpenAI: the voice gpt-4o-mini-tts\, version 2025-12-15\, 
+ ends
+TRIGGER:-P7D
+END:VALARM
+END:VEVENT
+END:VCALENDAR

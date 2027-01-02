@@ -1,0 +1,323 @@
+{
+ "about": "When OpenAI, Claude and Gemini models end, and when agent platforms put another model behind an agent.",
+ "read": {
+  "OpenAI": "28 December 2026",
+  "Claude": "28 December 2026",
+  "Gemini": "1 January 2027",
+  "platforms": "2 January 2027"
+ },
+ "page": "https://just-api.ai/ai-model-shutdown-calendar",
+ "days": [
+  {
+   "day": "2027-01-06",
+   "who": "OpenAI",
+   "what": "tts-1, tts-1-hd and gpt-4o-mini-tts end",
+   "new_model": "gpt-realtime-2.1-mini",
+   "what_to_change": "https://just-api.ai/openai-tts-shutdown",
+   "source": "https://developers.openai.com/api/docs/deprecations"
+  },
+  {
+   "day": "2027-01-08",
+   "who": "Amazon Bedrock",
+   "what": "claude-opus-4-1-20250805 ends",
+   "what_to_change": "https://just-api.ai/claude-model-not-found",
+   "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html"
+  },
+  {
+   "day": "2027-01-09",
+   "who": "ElevenLabs",
+   "what": "all agents that still name GPT-4o, GPT-4.1 or their minis answer with another model",
+   "new_model": "GPT-6 Luna",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://elevenlabs.io/docs/changelog/2026/11/17"
+  },
+  {
+   "day": "2027-01-11",
+   "who": "CustomGPT.ai",
+   "what": "agents on GPT-4o, GPT-4.1 and their minis get another model",
+   "new_model": "GPT-6 Sol, for the minis GPT-6 Luna",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://customgpt.ai/openai-models-retiring-january-11/"
+  },
+  {
+   "day": "2027-01-12",
+   "who": "Glean",
+   "what": "agents on GPT-4.1 and GPT-4.1 mini get another model",
+   "new_model": "GPT-6 Luna",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://docs.glean.com/administration/model-deprecation"
+  },
+  {
+   "day": "2027-01-14",
+   "who": "OpenAI",
+   "what": "gpt-4o, gpt-4o-mini, gpt-4.1 and gpt-4.1-mini end",
+   "new_model": "gpt-6-luna",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-shutdown",
+   "source": "https://developers.openai.com/api/docs/deprecations"
+  },
+  {
+   "day": "2027-01-14",
+   "who": "Azure OpenAI",
+   "what": "GPT-4o, version 2024-05-13, ends",
+   "new_model": "GPT-5.1",
+   "what_to_change": "https://just-api.ai/azure-gpt-4o-retirement",
+   "source": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule"
+  },
+  {
+   "day": "2027-01-14",
+   "who": "Cognigy, with OpenAI",
+   "what": "GPT-4o, GPT-4.1 and their minis are removed. You have to change the agents yourself",
+   "new_model": "GPT-6 Luna, for GPT-4o also GPT-6 Sol",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://docs.cognigy.com/release-notes/2026.23"
+  },
+  {
+   "day": "2027-01-14",
+   "who": "Vapi",
+   "what": "GPT-4o, GPT-4.1 and their minis end. You have to change the assistants yourself",
+   "new_model": "Vapi names Sapien, its own model, first",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://docs.vapi.ai/migrating-from-gpt-4-1"
+  },
+  {
+   "day": "2027-01-19",
+   "who": "Retell",
+   "what": "agents on GPT Realtime and its mini get another model",
+   "new_model": "GPT Realtime 2.1, and its mini",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://docs.retellai.com/deprecation-notice/2027/01-19_model_replacements"
+  },
+  {
+   "day": "2027-01-20",
+   "who": "OpenAI",
+   "what": "gpt-realtime, gpt-4o-realtime, gpt-realtime-mini, gpt-4o-mini-realtime, gpt-audio, gpt-4o-audio, gpt-audio-mini and gpt-4o-mini-audio end",
+   "new_model": "gpt-realtime-2.1 for gpt-realtime and gpt-4o-realtime; gpt-realtime-2.1-mini for gpt-realtime-mini and gpt-4o-mini-realtime; gpt-audio-1.5 for gpt-audio, gpt-4o-audio, gpt-audio-mini and gpt-4o-mini-audio",
+   "what_to_change": "https://just-api.ai/openai-model-has-been-deprecated",
+   "source": "https://developers.openai.com/api/docs/deprecations"
+  },
+  {
+   "day": "2027-01-20",
+   "who": "Azure OpenAI",
+   "what": "the voices tts, tts-hd and gpt-4o-mini-tts, version 2025-03-20, end",
+   "what_to_change": "https://just-api.ai/openai-tts-shutdown",
+   "source": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule"
+  },
+  {
+   "day": "2027-01-22",
+   "who": "Claude API",
+   "what": "claude-opus-4-5-20251101 ends",
+   "what_to_change": "https://just-api.ai/claude-model-not-found",
+   "source": "https://platform.claude.com/docs/en/about-claude/model-deprecations"
+  },
+  {
+   "day": "2027-01-22",
+   "who": "Google Cloud",
+   "what": "claude-opus-4-5-20251101 ends",
+   "what_to_change": "https://just-api.ai/claude-model-not-found",
+   "source": "https://docs.cloud.google.com/gemini/platform/models/deprecations/partner-models"
+  },
+  {
+   "day": "2027-01-25",
+   "who": "Retell",
+   "what": "agents with a voice of OpenAI get another voice",
+   "new_model": "a similar voice of the platform",
+   "what_to_change": "https://just-api.ai/openai-tts-shutdown",
+   "source": "https://docs.retellai.com/deprecation-notice/2027/01-25_openai_tts_voices"
+  },
+  {
+   "day": "2027-01-28",
+   "who": "Google Cloud",
+   "what": "gemini-2.5-flash-lite, gemini-3.6-flash and gemini-3.7-flash end",
+   "new_model": "gemini-3.5-flash-lite for gemini-2.5-flash-lite; gemini-4-hydrogen for gemini-3.6-flash and gemini-3.7-flash",
+   "what_to_change": "https://just-api.ai/gemini-2-5-flash-no-longer-available#cloud",
+   "source": "https://docs.cloud.google.com/gemini/platform/models/model-versions"
+  },
+  {
+   "day": "2027-01-30",
+   "who": "Gemini API",
+   "what": "gemini-2.5-flash-preview-tts, gemini-2.5-pro-preview-tts and gemini-3.1-flash-tts-preview end",
+   "new_model": "gemini-3.8-flash-tts",
+   "what_to_change": "https://just-api.ai/gemini-2-5-flash-no-longer-available",
+   "source": "https://aistudio.google.com/docs/deprecations"
+  },
+  {
+   "day": "2027-02-08",
+   "who": "Retell",
+   "what": "agents on GPT-5 and GPT-5 nano get another model",
+   "new_model": "Tell 1, for the nano GPT-6 Luna",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://docs.retellai.com/deprecation-notice/2027/02-08_model_replacements"
+  },
+  {
+   "day": "2027-02-10",
+   "who": "OpenAI",
+   "what": "gpt-image-2 ends",
+   "new_model": "gpt-image-2.6-sunburst",
+   "what_to_change": "https://just-api.ai/openai-model-has-been-deprecated",
+   "source": "https://developers.openai.com/api/docs/deprecations"
+  },
+  {
+   "day": "2027-02-22",
+   "who": "Microsoft Foundry",
+   "what": "claude-opus-4-5-20251101 ends",
+   "note": "By Anthropic’s page its own day counts here too: 22 January. Plan for that one.",
+   "what_to_change": "https://just-api.ai/claude-model-not-found",
+   "source": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule"
+  },
+  {
+   "day": "2027-02-26",
+   "who": "OpenAI",
+   "what": "whisper-1, gpt-4o-transcribe, gpt-4o-mini-transcribe and gpt-4o-transcribe-diarize end",
+   "new_model": "gpt-transcribe",
+   "what_to_change": "https://just-api.ai/openai-model-has-been-deprecated",
+   "source": "https://developers.openai.com/api/docs/deprecations"
+  },
+  {
+   "day": "2027-03-01",
+   "who": "Infobip",
+   "what": "GPT-4.1, its mini and its nano get another model",
+   "new_model": "GPT-6.1 Terra for GPT-4.1, GPT-6 Luna for the others",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://www.infobip.com/blog/model-deprecation"
+  },
+  {
+   "day": "2027-03-01",
+   "who": "Retell",
+   "what": "agents on GPT Audio get another model",
+   "new_model": "GPT Audio 1.5",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://docs.retellai.com/deprecation-notice/2027/03-01_model_replacements"
+  },
+  {
+   "day": "2027-03-15",
+   "who": "Gemini API",
+   "what": "gemini-2.5-flash-image ends",
+   "new_model": "gemini-3.1-flash-lite-image",
+   "what_to_change": "https://just-api.ai/gemini-2-5-flash-no-longer-available",
+   "source": "https://aistudio.google.com/docs/deprecations"
+  },
+  {
+   "day": "2027-03-15",
+   "who": "Google Cloud",
+   "what": "gemini-2.5-flash-image ends",
+   "new_model": "gemini-3.1-flash-lite-image",
+   "what_to_change": "https://just-api.ai/gemini-2-5-flash-no-longer-available#cloud",
+   "source": "https://docs.cloud.google.com/gemini/platform/models/model-versions"
+  },
+  {
+   "day": "2027-03-31",
+   "who": "Gemini API",
+   "what": "gemini-2.5-flash-native-audio-preview-12-2025 ends",
+   "new_model": "gemini-live-1",
+   "what_to_change": "https://just-api.ai/gemini-2-5-flash-no-longer-available",
+   "source": "https://aistudio.google.com/docs/deprecations"
+  },
+  {
+   "day": "2027-03-31",
+   "who": "Google Cloud",
+   "what": "gemini-2.5-pro and gemini-2.5-flash end",
+   "new_model": "gemini-3.8-flash for gemini-2.5-pro; gemini-3.5-flash-lite for gemini-2.5-flash",
+   "what_to_change": "https://just-api.ai/gemini-2-5-flash-no-longer-available#cloud",
+   "source": "https://docs.cloud.google.com/gemini/platform/models/model-versions"
+  },
+  {
+   "day": "2027-03-31",
+   "who": "Retell",
+   "what": "agents on GPT-5 mini, GPT-5.1 and GPT-5.4 nano get another model",
+   "new_model": "GPT-6.1 Terra for GPT-5 mini, Tell 1 for GPT-5.1, GPT-6 Luna for GPT-5.4 nano",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://docs.retellai.com/deprecation-notice/2027/03-31_model_replacements"
+  },
+  {
+   "day": "2027-04-01",
+   "who": "OpenAI",
+   "what": "gpt-5.1, gpt-5.3-codex and gpt-5.4-nano end",
+   "new_model": "gpt-6.2-sol for gpt-5.1 and gpt-5.3-codex; gpt-6-luna for gpt-5.4-nano",
+   "what_to_change": "https://just-api.ai/openai-model-has-been-deprecated",
+   "source": "https://developers.openai.com/api/docs/deprecations"
+  },
+  {
+   "day": "2027-04-01",
+   "who": "Google Cloud",
+   "what": "text-embedding-004 ends",
+   "what_to_change": "https://just-api.ai/gemini-2-5-flash-no-longer-available#cloud",
+   "source": "https://docs.cloud.google.com/gemini/platform/models/model-versions"
+  },
+  {
+   "day": "2027-04-08",
+   "who": "Amazon Bedrock",
+   "what": "claude-sonnet-4-5-20250929 ends",
+   "what_to_change": "https://just-api.ai/claude-model-not-found",
+   "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html"
+  },
+  {
+   "day": "2027-04-10",
+   "who": "Retell",
+   "what": "agents on GPT-4.1 and GPT-4.1 mini get another model",
+   "new_model": "Tell 1, for the mini GPT-5.6 Luna",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://docs.retellai.com/deprecation-notice/2027/01-13_model_replacements"
+  },
+  {
+   "day": "2027-04-13",
+   "who": "Retell",
+   "what": "agents on GPT-4o mini get another model",
+   "new_model": "GPT-5.6 Luna",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://docs.retellai.com/deprecation-notice/2027/04-13_model_replacements"
+  },
+  {
+   "day": "2027-04-14",
+   "who": "Azure OpenAI",
+   "what": "most versions of GPT-4o, GPT-4.1 and their minis end",
+   "new_model": "GPT-6 Luna. For GPT-4.1 none is named",
+   "what_to_change": "https://just-api.ai/azure-gpt-4o-retirement",
+   "source": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule"
+  },
+  {
+   "day": "2027-04-14",
+   "who": "Synthflow",
+   "what": "GPT-4.1, its mini and its nano end. The page does not say what happens to an agent then",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://docs.synthflow.ai/model-deprecation-dates"
+  },
+  {
+   "day": "2027-05-07",
+   "who": "Gemini API",
+   "what": "gemini-3.1-flash-lite ends",
+   "new_model": "gemini-3.5-flash-lite",
+   "what_to_change": "https://just-api.ai/gemini-2-5-flash-no-longer-available",
+   "source": "https://aistudio.google.com/docs/deprecations"
+  },
+  {
+   "day": "2027-05-23",
+   "who": "Amazon Bedrock",
+   "what": "claude-opus-4-5-20251101 ends",
+   "what_to_change": "https://just-api.ai/claude-model-not-found",
+   "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html"
+  },
+  {
+   "day": "2027-05-31",
+   "who": "Retell",
+   "what": "agents on GPT Realtime 2 and GPT Live 1 get another model",
+   "new_model": "GPT Realtime 2.1 and GPT Live 1.1",
+   "what_to_change": "https://just-api.ai/gpt-4o-gpt-4-1-agent-platforms",
+   "source": "https://docs.retellai.com/deprecation-notice/2027/05-31_model_replacements"
+  },
+  {
+   "day": "2027-06-01",
+   "who": "OpenAI",
+   "what": "gpt-realtime-2 and gpt-live-1 end",
+   "new_model": "gpt-realtime-2.1 for gpt-realtime-2; gpt-live-1.1 for gpt-live-1",
+   "what_to_change": "https://just-api.ai/openai-model-has-been-deprecated",
+   "source": "https://developers.openai.com/api/docs/deprecations"
+  },
+  {
+   "day": "2027-06-15",
+   "who": "Azure OpenAI",
+   "what": "the voice gpt-4o-mini-tts, version 2025-12-15, ends",
+   "what_to_change": "https://just-api.ai/openai-tts-shutdown",
+   "source": "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule"
+  }
+ ]
+}

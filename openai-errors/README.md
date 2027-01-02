@@ -63,3 +63,5 @@ just-api models
 A new model can call another tool, or stop earlier, and gives no error. [Save the answers of the old model](https://just-api.ai/save-gpt-4o-answers) before 14 January and compare them with the new one. An agent with tools needs [a test of what it does](https://just-api.ai/agent-regression-test).
 
 The words of the errors are from public reports of December 2026, the rules from [OpenAI's documentation](https://developers.openai.com/api/docs/guides/latest-model/gpt-6-astra). Something is wrong? hello@just-api.ai. We are not connected with OpenAI.
+
+Which model ends next, at OpenAI, Anthropic, Google and on the platforms for agents: [forty dates, and a calendar to subscribe to](https://github.com/indierob/just-api-plugin/tree/main/shutdown-dates).

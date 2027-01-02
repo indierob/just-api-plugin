@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { filesOf } from './migrate.mjs';
+import { clientDays, ics } from './calendar.js';
 import { clientHtml, clients, csv, FREE_CLIENTS, headOf, overviewHtml, packed, read, wanted } from './clients.js';
 import { day } from './openai-models.js';
 
@@ -34,9 +35,10 @@ export async function reports({ dir = '.', out = 'client-reports', from = '', js
   const used = new Set(), names = new Map(open.map(c => [c, fileName(c.name, used)])); mkdirSync(target, { recursive: true });
   for (const [c, f] of names) writeFileSync(join(target, f), clientHtml(c, { from }));
   writeFileSync(join(target, 'index.html'), overviewHtml(all, { from, file: c => names.get(c) ?? null })); writeFileSync(join(target, 'places.csv'), csv(open));
+  const ends = clientDays(open); if (ends.length) writeFileSync(join(target, 'days.ics'), ics(ends, { name: 'AI models of our clients that end' }));
   const next = hit.map(c => c.next).filter(Boolean).sort()[0], n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`, at = relative('.', target) || '.';
   log(`\nRead ${n(found.length, 'file')} of ${n(all.length, 'client')}.${next ? ` The next day on which something stops: ${day(next)}.` : ''}
-Written to ${at}: index.html with all clients, ${n(open.length, 'report')} to pass on, one for each client, and places.csv.`);
+Written to ${at}: index.html with all clients, ${n(open.length, 'report')} to pass on, ${open.length === 1 ? 'about that client only' : 'each about one client only'}, places.csv${ends.length ? ' and days.ics for your calendar' : ''}.`);
   if (open.length < hit.length) log(`The reports for the other ${hit.length - open.length} ${l.why ? `(${l.why}) ` : ''}${needs(l)}`);
   log(`\nThe corrections themselves: just-api models <folder> --fix for code, just-api n8n <folder> for n8n. In Make and Zapier you change the fields by hand.
 Your name at the top of the reports: --from "Your agency"`);
