@@ -1,6 +1,7 @@
 // Reads an n8n workflow (a file, or nodes copied in the editor) and returns it with every OpenAI model that ends replaced, so that it runs with GPT-6 Luna.
 // What n8n sends was measured with n8n 1.123.112, 2.50.20 and 3.8.0: tests/n8n in our repository, results on /n8n-gpt-4o-shutdown .
 import { baseOf, day, openaiIn, openaiStatus, toLuna } from './openai-models.js';
+import { firstItem, TEXT_FIX } from './first-item.js';
 const NEW = 'gpt-6-luna', lit = v => (typeof v === 'string' && v.startsWith('=') && !v.includes('{{') ? v.slice(1).trim() : v), value = v => lit(v && typeof v === 'object' ? v.value : v), json = s => { if (s && typeof s === 'object') return s; try { const j = JSON.parse(s); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch { return null; } };
 const plain = m => /^(gpt-[34]|chatgpt)/.test(baseOf(m)); // these models never reasoned
 export const DEFAULTS = 'n8n then takes its own default: `gpt-4o-mini` or `gpt-4.1-mini` up to n8n 2.4, `gpt-5-mini` from 2.5 to 3.5.4, `gpt-6.1-terra` since 3.5.5.';
@@ -175,6 +176,9 @@ export function n8nFix(input, now, { older = false } = {}) {
     for (const c of Object.values(doc.connections ?? {})) for (const outs of Object.values(c ?? {})) for (const l of [outs].flat(3)) if (l?.node === n.name) l.node = s.first;
     doc.nodes.splice(doc.nodes.indexOf(n), 1, ...s.nodes); Object.assign((doc.connections ??= {}), s.links);
   }
+  // The raw answer can begin with the reasoning. n8n's own step hands on only the messages, as long as "Simplify Output" is on.
+  const raw = r => { const q = byName.get(r.name)?.parameters ?? {}; return r.type === 'openAi' ? q.simplify === false : r.type === 'httpRequest' && /\/v1\/responses/.test(String(q.url)); };
+  if (found.some(raw) && firstItem(JSON.stringify(src, null, 2)).length) for (const r of found.filter(raw)) r.say.push(`A later step takes the text from \`output[0]\`. A model that reasons can put its reasoning there, and then the text is empty. Write \`${TEXT_FIX.n8n}\` in that step. It reads the answers of the old model too.`);
   return { doc, found, fixed: found.filter(r => r.fixed), hand: found.filter(r => r.hand), quiet: quiet(src, found) };
 }
 // Steps that hide the end of their model: they are set to go on after an error. Measured in n8n 1.123.112, 2.50.20 and 3.8.0 (tests/n8n/after.mjs): the workflow stays green,

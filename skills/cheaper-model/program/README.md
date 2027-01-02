@@ -252,7 +252,7 @@ For Gemini it knows Google's dates, for the Gemini API and for Google Cloud, and
 
 And it finds places that look at the model's name and know GPT-5 but not GPT-6, such as `model.startsWith("gpt-5")` or `/^(o\d|gpt-5)/`. There `gpt-6-luna` gets what GPT-4o took, for example `max_tokens`, and the API refuses it. The command prints the line that knows both. More on https://just-api.ai/gpt-6-reasoning-model-check
 
-And it finds code that takes the text of OpenAI's answer from the first item, such as `response.output[0].content[0].text`. GPT-4o put it there. A model that reasons can put its reasoning there, and then the text is empty or the code stops. The command prints the line and the repair, for Python, JavaScript, PHP and Go. More on https://just-api.ai/openai-empty-response
+And it finds code that takes the text of OpenAI's answer from the first item, such as `response.output[0].content[0].text`. GPT-4o put it there. A model that reasons can put its reasoning there, and then the text is empty or the code stops. The command prints the line and the repair, for Python, JavaScript, PHP, C#, Go and n8n. In an n8n workflow it names only what really fails: after an HTTP Request step to `/v1/responses`, or after the OpenAI step with Simplify Output off. More on https://just-api.ai/openai-empty-response
 
 `--days 60` ends with exit code 1 if a model is switched off or will be within 60 days, so an automatic check can stop there. A line with the comment `just-api: ok` is left out. `--json` prints the list as data. `--docs` reads your Markdown files (`.md`, `.mdx`, `.rst`) too: an example in a manual that names a switched-off model fails for everybody who copies it.
 
