@@ -30,7 +30,7 @@ export function modelsOf(dir, { docs = false, live } = {}) { // [{ id, state, â€
     if (text.includes('\0')) continue;
     files++; const rows = text.split('\n');
     if (/\bSettings\.llm\s*=/.test(text)) chosen = true; // LlamaIndex: one line in one file sets the model for all
-    for (const u of unnamed(text)) for (const line of u.lines) if (!/just-api: ok/.test(rows[line - 1])) { const k = u.by + u.call; if (!quiet.has(k)) quiet.set(k, { by: u.by, call: u.call, model: u.model, state: u.state, date: u.date, ...(u.page ? { page: u.page } : {}), ...(u.maybe ? { maybe: true } : {}), places: [] }); quiet.get(k).places.push({ file, line }); }
+    for (const u of unnamed(text)) for (const line of u.lines) if (!/just-api: ok/.test(rows[line - 1])) { const k = u.by + u.call; if (!quiet.has(k)) quiet.set(k, { by: u.by, call: u.call, model: u.model, state: u.state, date: u.date, ...(u.newer ? { newer: u.newer } : {}), ...(u.page ? { page: u.page } : {}), ...(u.maybe ? { maybe: true } : {}), places: [] }); quiet.get(k).places.push({ file, line }); }
     for (const b of behind(text)) if (!/just-api: ok/.test(rows[b.line - 1])) old.push({ file, ...b });
     const add = (id, line, more) => { if (/just-api: ok/.test(rows[line - 1])) return; if (!by.has(id)) by.set(id, []); by.get(id).push({ file, line, ...more }); };
     if (GEM.test(text) && !TESTS.test(file)) for (const l of lost(text)) if (!/just-api: ok/.test(rows[l.line - 1])) unsigned.push({ file, ...l });
@@ -107,7 +107,7 @@ export async function models({ dir = '.', days, json, docs, openai, fail, log = 
   const old = r.behind ?? [];
   if (!r.models.length && !quiet.length && !old.length && !r.unsigned) return log(`Read ${r.files} files in ${root}. None of them names a Claude, OpenAI or Gemini model.`);
   if (quiet.length) log('\nNo model named, so the library picks one');
-  for (const u of quiet) log(`  ${u.by}, ${u.call}\n      ${u.maybe ? 'If no model is set elsewhere, it' : 'It'} asks for ${u.model}, ${u.state === 'off' ? 'off since' : 'which stops on'} ${day(u.date)}. ${u.page ? `A new name alone is refused: ${u.page}` : 'Name a model there, for example gpt-6-luna.'}\n      ${u.places.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', ')}${u.places.length > 3 ? ` and ${u.places.length - 3} more` : ''}`);
+  for (const u of quiet) log(`  ${u.by}, ${u.call}\n      ${u.maybe ? 'If no model is set elsewhere, it' : 'It'} asks for ${u.model}, ${u.state === 'off' ? 'off since' : 'which stops on'} ${day(u.date)}. ${u.newer ? `${u.newer} ` : ''}${u.page ? `A new name alone is refused: ${u.page}` : 'Name a model there, for example gpt-6-luna.'}\n      ${u.places.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', ')}${u.places.length > 3 ? ` and ${u.places.length - 3} more` : ''}`);
   let was; for (const m of r.models) {
     if (m.state !== was) log(`\n${HEAD[was = m.state]}`);
     const at = m.places.slice(0, 3).map(p => `${p.file}:${p.line}`).join(', '), more = m.places.length - 3;

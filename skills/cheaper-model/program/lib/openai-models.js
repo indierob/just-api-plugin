@@ -98,14 +98,15 @@ export function toLuna(request) {
 }
 
 // Calls that name no model: the library picks one. Read from the requests of the newest releases, 28 December 2026 (tests/openai-switch/defaults.py).
+// newer: what a release after that one does. The pasted code does not say which release is installed, so both are told.
 const PICKS = [
   { by: 'LangChain', call: 'ChatOpenAI()', model: 'gpt-3.5-turbo', when: /langchain/i, not: /browser_use/, re: /\bChatOpenAI\s*\(/g },
   { by: 'LangChain', call: 'OpenAI()', model: 'gpt-3.5-turbo-instruct', when: /from langchain[\w.]* import [^\n]*(?<!\w)OpenAI\b|\{[^}]*(?<!\w)OpenAI\b[^}]*\}\s*from\s*['"]@langchain\/openai/, re: /(?<![\w.])OpenAI\s*\(/g },
   { by: 'LlamaIndex', call: 'OpenAI()', model: 'gpt-3.5-turbo', when: /from llama_index[\w.]*openai[\w.]* import [^\n]*(?<!\w)OpenAI\b/, re: /(?<![\w.])OpenAI\s*\(/g },
   { by: 'LlamaIndex', call: 'as_query_engine()', model: 'gpt-3.5-turbo', when: /from llama_index/, not: /\bllm\b/i, re: /\.as_(?:query|chat)_engine\s*\(/g, maybe: true }, // Settings.llm can be set in another file
-  { by: 'LiveKit Agents', call: 'openai.LLM()', model: 'gpt-4.1', when: /livekit/, re: /(?<!\w)openai\.LLM\s*\(/g },
+  { by: 'LiveKit Agents', call: 'openai.LLM()', model: 'gpt-4.1', newer: 'That was up to livekit-agents 1.9.7. Since 1.9.8 (31 December 2026) it asks for gpt-5.4.', when: /livekit/, re: /(?<!\w)openai\.LLM\s*\(/g },
   { by: 'Pipecat', call: 'OpenAILLMService()', model: 'gpt-4.1', when: /pipecat/, re: /\bOpenAILLMService\s*\(/g },
-  { by: 'LiveKit Agents', call: 'openai.TTS()', model: 'gpt-4o-mini-tts', when: /livekit/, re: /(?<!\w|new\s+)openai\.TTS\s*\(/g },
+  { by: 'LiveKit Agents', call: 'openai.TTS()', model: 'gpt-4o-mini-tts', newer: 'That was up to livekit-agents 1.9.7. Since 1.9.8 (31 December 2026) it asks for gpt-realtime-2.1-mini, which has no end date.', when: /livekit/, re: /(?<!\w|new\s+)openai\.TTS\s*\(/g },
   { by: 'LiveKit Agents for Node', call: 'new openai.TTS()', model: 'tts-1', when: /livekit/, re: /\bnew\s+openai\.TTS\s*\(/g },
   { by: 'Pipecat', call: 'OpenAITTSService()', model: 'gpt-4o-mini-tts', when: /pipecat/, re: /\bOpenAITTSService\s*\(/g },
   // Libraries that let a model judge answers, read on 31 December 2026 (tests/evaljudge)
@@ -129,7 +130,7 @@ export function unnamed(text, now) { // [{ by, call, model, lines, state, date, 
     for (const m of src.matchAll(p.re)) { const args = inside(src, m.index + m[0].length - 1), row = src.slice(src.lastIndexOf('\n', m.index) + 1, m.index);
       if (args === null || /^\s*(#|\/\/|\*|class\b|def\b|from\b|import\b)/.test(row) || (!p.maybe && (/\bmodel|engine|deployment|base_?url|api_base|\*\*|\.\.\./i.test(args) || /^\s*(["'`]|[\w.]+\s*$)/.test(p.column ? /provider/.test(args) ? '"' : '' : args)))) continue;
       lines.push(src.slice(0, m.index).split('\n').length); }
-    if (lines.length) out.push({ ...openaiStatus(p.model, now), by: p.by, call: p.call, model: p.model, lines: [...new Set(lines)], ...(p.maybe ? { maybe: true } : {}) }); }
+    if (lines.length) out.push({ ...openaiStatus(p.model, now), by: p.by, call: p.call, model: p.model, lines: [...new Set(lines)], ...(p.newer ? { newer: p.newer } : {}), ...(p.maybe ? { maybe: true } : {}) }); }
   return out;
 }
 

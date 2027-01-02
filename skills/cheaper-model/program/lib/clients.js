@@ -76,7 +76,7 @@ export async function read(path, content, now = Date.now()) {
   const rows = text.split('\n'), keep = m => { const lines = m.lines.filter(l => !REMARK.test(rows[l - 1]) && !/just-api: ok/.test(rows[l - 1])); if (!lines.length) return []; const r = named(m); if (/^(gpt-\d|chatgpt|o\d)/.test(m.id) && !/audio|realtime|transcribe|tts|image/.test(m.id)) r.do.push('The settings of the call change too: https://just-api.ai/gpt-4o-gpt-4-1-shutdown'); return [{ tool: 'Code', file, lines, aside, ...r }]; };
   const open = /gpt-|dall-e|whisper-1|tts-1|\bo[134]\b/.test(text) ? openaiIn(text, now) : [];
   return [...[...claude(text, now), ...open, ...gemini(text, now)].filter(ends).flatMap(keep),
-    ...unnamed(text, now).filter(u => !u.maybe && ends(u)).map(u => ({ tool: 'Code', file, lines: u.lines, aside, ...named(u), model: u.model, silent: u.by, do: list([`${u.by} picks this model, because ${u.call} names none.`, u.say, ...(u.page ? [`How: ${u.page}`] : [`Name a model there, for example ${u.use ?? 'gpt-6-luna'}.`])]) }))];
+    ...unnamed(text, now).filter(u => !u.maybe && ends(u)).map(u => ({ tool: 'Code', file, lines: u.lines, aside, ...named(u), model: u.model, silent: u.by, do: list([`${u.by} picks this model, because ${u.call} names none.`, ...(u.newer ? [u.newer] : []), u.say, ...(u.page ? [`How: ${u.page}`] : [`Name a model there, for example ${u.use ?? 'gpt-6-luna'}.`])]) }))];
 }
 
 const RANK = { off: 0, soon: 1, look: 2 }, late = (a, b) => RANK[a.state] - RANK[b.state] || (a.date || '9').localeCompare(b.date || '9');

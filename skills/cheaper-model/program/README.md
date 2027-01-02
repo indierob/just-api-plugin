@@ -246,7 +246,7 @@ just-api models
 
 It lists every Claude, OpenAI and Gemini model in the files of the current folder, or of the folder you name, and says until when it answers. For Claude it knows the dates of the Claude API, Amazon Bedrock, Google Cloud and Microsoft Foundry, and it also lists names that never existed. For OpenAI it knows OpenAI’s own dates. Azure and gateways can have others. It changes nothing, calls no model and sends nothing. Free without a limit.
 
-It also finds calls that name no model, because then the library picks one: `ChatOpenAI()` of LangChain and `OpenAI()` of LlamaIndex still ask for gpt-3.5-turbo, which has been off since 23 October 2026, and `openai.LLM()` of LiveKit Agents and `OpenAILLMService()` of Pipecat ask for gpt-4.1, which stops on 14 January 2027. Read from the requests of the releases of 28 December 2026.
+It also finds calls that name no model, because then the library picks one: `ChatOpenAI()` of LangChain and `OpenAI()` of LlamaIndex still ask for gpt-3.5-turbo, which has been off since 23 October 2026, and `openai.LLM()` of LiveKit Agents up to 1.9.7 and `OpenAILLMService()` of Pipecat ask for gpt-4.1, which stops on 14 January 2027. Since 1.9.8 LiveKit asks for gpt-5.4. Read from the requests of the releases of 28 December 2026, LiveKit of 31 December.
 
 For Gemini it knows Google's dates, for the Gemini API and for Google Cloud, and the names under which another model answers. Where a newer model answers, it also lists the settings that this model ignores or refuses, such as `temperature` and `thinking_budget`. More on https://just-api.ai/gemini-2-5-flash-no-longer-available
 
